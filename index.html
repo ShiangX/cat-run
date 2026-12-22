@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Flush Hour</title>
+<meta name="description" content="A very silly cat crossing game. Cross the bathroom. Avoid the toilets.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Flush Hour">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2b1228">
+<link rel="icon" href="art/icon.png">
+<link rel="apple-touch-icon" href="art/icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:title" content="Flush Hour">
+<meta property="og:description" content="Cross the bathroom. Avoid the toilets.">
+<meta property="og:image" content="https://shiangx.github.io/flush-hour/art/screenshot.png">
+<style>
+  @font-face { font-family: "Titan One"; src: url(art/titan-one.woff2) format("woff2"); font-display: block; }
+  :root {
+    --ink: #2b1228; --paper: #fff9f0; --sun: #ffd43d; --sun-low: #e59a00; --pink: #ff6f91; --teal: #3fc4bd; --quiet: #7a6378;
+    --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
+    --left: env(safe-area-inset-left, 0px); --right: env(safe-area-inset-right, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--ink);
+    font: 700 17px/1.35 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif;
+    overscroll-behavior: none; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  canvas { display: block; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; }
+  h1, h2, .num, button, .name { font-family: "Titan One", ui-rounded, system-ui, sans-serif; font-weight: 400; }
+  button { color: inherit; cursor: pointer; border: 4px solid var(--ink); touch-action: manipulation; }
+  button:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+
+  /* outlined lettering, the same way the drawings are outlined */
+  .inked { color: #fff; -webkit-text-stroke: .24em var(--ink); paint-order: stroke fill; }
+
+  /* ---- while playing */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud > * { position: absolute; }
+  .left { top: calc(12px + var(--top)); left: calc(14px + var(--left)); display: grid; gap: 8px; }
+  #seats { display: grid; gap: 4px; }
+  .hearts { display: flex; align-items: center; gap: 3px; }
+  .hearts img { width: 50px; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff); transition: transform .3s cubic-bezier(.3,2.2,.5,1), opacity .3s; }
+  .hearts img.gone { opacity: .28; filter: grayscale(1); transform: scale(.72); }
+  .hearts b { width: 28px; height: 28px; border-radius: 50%; border: 3.5px solid var(--ink); background: #49b6ff; color: #fff; display: grid; place-items: center; font-size: 15px; margin-right: 4px; }
+  .hearts b.two { background: #ff8fc0; }
+  #steps { font-size: 72px; line-height: 1; padding-left: 8px; }
+  .purse { top: calc(12px + var(--top)); right: calc(14px + var(--right)); display: flex; align-items: center; gap: 10px; }
+  .fish { display: flex; align-items: center; gap: 6px; font-size: 42px; line-height: 1; }
+  .fish img { width: 58px; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff); }
+  .round {
+    pointer-events: auto; width: 52px; height: 52px; border-radius: 50%; background: #fff; font-size: 20px;
+    display: grid; place-items: center; padding: 0; box-shadow: 0 4px 0 var(--ink);
+  }
+  .round:active { translate: 0 3px; box-shadow: 0 1px 0 var(--ink); }
+  #meow {
+    pointer-events: auto; right: calc(18px + var(--right)); bottom: calc(22px + var(--bottom));
+    width: 116px; height: 116px; border-radius: 50%; padding: 0; background: #fff; font-size: 23px; line-height: 1;
+    box-shadow: 0 6px 0 var(--ink); --full: 0;
+    background: radial-gradient(circle, #fff 0 57%, transparent 58%), conic-gradient(var(--sun) calc(var(--full) * 1turn), #e8dfe9 0);
+  }
+  #meow small { display: block; font: 700 12px/1.1 ui-rounded, system-ui, sans-serif; color: var(--quiet); margin-top: 4px; }
+  #meow:active { translate: 0 4px; box-shadow: 0 2px 0 var(--ink); }
+  #meow.ready { background: var(--sun); animation: throb .5s infinite alternate ease-in-out; }
+  #meow.ready small { color: var(--ink); }
+  @keyframes throb { to { scale: 1.12; rotate: 4deg; } }
+
+  #sign { inset: 0; display: grid; place-items: center; opacity: 0; }
+  #sign div { text-align: center; padding: 0 16px; }
+  #sign h2 { margin: 0; font-size: clamp(44px, 9vw, 92px); line-height: 1; color: var(--sun); }
+  #sign p { margin: 10px 0 0; font: 400 clamp(20px, 3.4vw, 32px)/1.2 "Titan One", system-ui, sans-serif; }
+  #sign.show { animation: sign 2s both; }
+  @keyframes sign { 0% { opacity: 0; scale: .5; rotate: -8deg } 14% { opacity: 1; scale: 1.1; rotate: 2deg } 22% { scale: 1; rotate: 0deg } 82% { opacity: 1; scale: 1 } 100% { opacity: 0; scale: 1.15 } }
+
+  /* ---- the front page sits right on top of the first room */
+  .screen { position: fixed; inset: 0; padding: calc(18px + var(--top)) calc(18px + var(--right)) calc(18px + var(--bottom)) calc(18px + var(--left)); }
+  #title { display: flex; flex-direction: column; align-items: center; justify-content: space-between; pointer-events: none; }
+  #title > * { pointer-events: auto; }
+  .logo { margin: 2vh 0 0; text-align: center; font-size: clamp(56px, min(17vw, 20vh), 168px); line-height: .82; pointer-events: none; }
+  .logo span { display: inline-block; -webkit-text-stroke: .2em var(--ink); paint-order: stroke fill; animation: jiggle 2.4s infinite ease-in-out; animation-delay: calc(var(--i) * -.23s); }
+  .logo .flush { color: #fff; } .logo .hour { color: var(--sun); }
+  .logo em { display: block; margin-top: .5em; font: 400 .19em/1.2 "Titan One", system-ui, sans-serif; color: #fff; -webkit-text-stroke: .26em var(--ink); paint-order: stroke fill; }
+  @keyframes jiggle { 50% { translate: 0 -.05em; rotate: 3deg; } }
+  .menu { display: grid; gap: 12px; justify-items: center; width: 100%; max-width: 720px; }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .big {
+    font-size: 34px; padding: 14px 46px 16px; border-radius: 999px; background: var(--sun); border-width: 5px;
+    box-shadow: 0 7px 0 var(--ink); line-height: 1.1;
+  }
+  .big:active { translate: 0 5px; box-shadow: 0 2px 0 var(--ink); }
+  .chip { font-size: 18px; padding: 10px 18px 11px; border-radius: 999px; background: #fff; box-shadow: 0 4px 0 var(--ink); line-height: 1.15; }
+  .chip:active { translate: 0 3px; box-shadow: 0 1px 0 var(--ink); }
+  .chip[aria-pressed="true"] { background: var(--teal); color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+  .how { margin: 0; padding: 7px 16px; border-radius: 14px; background: rgba(43,18,40,.72); color: #fff; font-size: 15px; text-align: center; }
+
+  /* ---- cards */
+  .veil { background: rgba(43,18,40,.62); display: grid; place-items: center; }
+  .card {
+    background: var(--paper); border: 6px solid var(--ink); border-radius: 34px; padding: 24px; width: 100%; max-width: 480px;
+    text-align: center; max-height: 100%; overflow-y: auto; touch-action: pan-y; animation: drop .35s cubic-bezier(.3,1.7,.5,1);
+  }
+  @keyframes drop { from { translate: 0 -40px; scale: .9; opacity: 0; } }
+  .card h2 { margin: 0 0 6px; font-size: 38px; line-height: 1.05; }
+  .card p { margin: 0 0 16px; color: var(--quiet); }
+  .tallies { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 16px; }
+  .tallies div { display: flex; flex-direction: column; }
+  .tallies .num { font-size: 42px; line-height: 1.05; }
+  .tallies span:last-child { font-size: 14px; color: var(--quiet); }
+  .record .num { color: var(--pink); }
+
+  /* ---- the cat closet */
+  #closet .card { max-width: 780px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .top h2 { font-size: 32px; margin: 0; }
+  .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin: 12px 0 16px; }
+  .cat { background: #fff; border-radius: 20px; padding: 6px 4px 9px; position: relative; font-family: inherit; }
+  .cat canvas { width: 100%; aspect-ratio: 1; }
+  .cat .name { display: block; font-size: 14px; line-height: 1.1; min-height: 2.2em; display: grid; place-items: center; }
+  .cat.shy canvas { filter: brightness(0) opacity(.16); }
+  .cat.shy { background: #efe5ec; cursor: default; color: var(--quiet); }
+  .cat .on { position: absolute; top: -9px; width: 30px; height: 30px; border-radius: 50%; border: 4px solid var(--ink); color: #fff; font: 400 14px/22px "Titan One", system-ui; }
+  .cat .on.one { left: -7px; background: #49b6ff; } .cat .on.two { right: -7px; background: #ff8fc0; }
+  .cat.mine { background: #fff1b8; }
+  #tagline { min-height: 1.4em; margin: 0 0 12px; }
+  #prize canvas { width: min(300px, 70vw); height: min(300px, 70vw); margin: 0 auto; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 600px) {
+    .hearts img { width: 34px; } #steps { font-size: 50px; } .fish { font-size: 28px; } .fish img { width: 40px; } .round { width: 46px; height: 46px; }
+    #meow { width: 96px; height: 96px; font-size: 19px; } .card { padding: 18px; border-radius: 28px; } .chip { font-size: 16px; padding: 9px 14px 10px; }
+  }
+  @media (max-height: 560px) { .how { display: none; } .big { font-size: 26px; padding: 9px 36px 11px; } .logo { margin-top: 0; } }
+  @media (prefers-reduced-motion: reduce) { .logo span, #meow.ready { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Flush Hour game"></canvas>
+
+<div id="hud" hidden>
+  <div class="left"><div id="seats"></div><div class="num inked" id="steps">0</div></div>
+  <div class="purse">
+    <div class="fish num inked"><img src="art/fish.png" alt="Fish"><span id="fish">0</span></div>
+    <button class="round" id="pause" aria-label="Pause"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 3v14M14 3v14" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></button>
+  </div>
+  <button id="meow">MEOW</button>
+  <div id="sign"><div><h2 class="inked"></h2><p class="inked"></p></div></div>
+</div>
+
+<div class="screen" id="title">
+  <h1 class="logo" aria-label="Flush Hour"></h1>
+  <div class="menu">
+    <button class="big" id="play">Play</button>
+    <div class="row">
+      <button class="chip" id="closetBtn">Cat closet</button>
+      <button class="chip" id="two" aria-pressed="false">2 cats</button>
+      <button class="chip" id="kitten" aria-pressed="false">Kitten mode</button>
+      <button class="chip" id="music" aria-pressed="true">Music</button>
+      <button class="chip" id="sfx" aria-pressed="true">Sounds</button>
+    </div>
+    <p class="how" id="how"></p>
+  </div>
+</div>
+
+<div class="screen veil" id="over" hidden>
+  <div class="card">
+    <h2 id="overTitle"></h2>
+    <p id="overLine"></p>
+    <div class="tallies">
+      <div id="overStepsBox"><span class="num" id="overSteps"></span><span>rows crossed</span></div>
+      <div><span class="num" id="overBest"></span><span>best ever</span></div>
+      <div><span class="num" id="overFish"></span><span>fish saved up</span></div>
+    </div>
+    <p id="overTally"></p>
+    <div class="row"><button class="big" id="again">Again!</button></div>
+    <div class="row" style="margin-top:14px"><button class="chip" id="overBox">Open a mystery box</button><button class="chip" id="overHome">Home</button></div>
+  </div>
+</div>
+
+<div class="screen veil" id="paused" hidden>
+  <div class="card">
+    <h2>Cat nap</h2>
+    <p>Everything is paused. Even the toilets.</p>
+    <div class="row"><button class="big" id="resume">Keep going</button></div>
+    <div class="row" style="margin-top:14px"><button class="chip" id="pMusic" aria-pressed="true">Music</button><button class="chip" id="pSfx" aria-pressed="true">Sounds</button><button class="chip" id="quit">Home</button></div>
+  </div>
+</div>
+
+<div class="screen veil" id="closet" hidden>
+  <div class="card">
+    <div class="top"><h2>Cat closet</h2><div class="fish num"><img src="art/fish.png" alt="Fish"><span id="bank">0</span></div></div>
+    <div class="row" id="whose" hidden><button class="chip" id="seat0" aria-pressed="true">Player 1</button><button class="chip" id="seat1" aria-pressed="false">Player 2</button></div>
+    <div class="cats" id="cats"></div>
+    <p id="tagline"></p>
+    <div class="row"><button class="big" id="openBox" style="font-size:22px;padding:12px 26px 13px"></button><button class="chip" id="closetDone">Done</button></div>
+  </div>
+</div>
+
+<div class="screen veil" id="prize" hidden>
+  <div class="card">
+    <canvas width="600" height="600"></canvas>
+    <h2 id="prizeName"></h2>
+    <p id="prizeLine"></p>
+    <div class="row"><button class="big" id="prizeOk" hidden>Hooray!</button></div>
+  </div>
+</div>
+
+<script src="js/world.js"></script>
+<script src="js/art.js"></script>
+<script src="js/view.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

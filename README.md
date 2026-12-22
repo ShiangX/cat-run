@@ -1,0 +1,78 @@
+# Flush Hour
+
+A very silly cat crossing game. Cross the bathroom. Avoid the toilets.
+
+**Play it: https://shiangx.github.io/flush-hour/**
+
+![A cat about to cross a bathroom full of racing toilets](art/screenshot.png)
+
+No install, no libraries, no build step. You can also open `index.html` straight from the folder.
+
+## How to play
+
+Hop to the basket at the top of the room and take a nap. Then there's another room.
+
+|              | Hop              | Meow           |
+|--------------|------------------|----------------|
+| One player   | arrow keys or WASD | Space        |
+| Player 1 of 2 | arrow keys      | Enter          |
+| Player 2 of 2 | W A S D         | Space          |
+| Touch screen | tap to go up, swipe for any direction | the MEOW button |
+
+With two players on a touch screen, player 1 uses the left half and player 2 uses the right half.
+
+On an iPad, open the link in Safari, tap Share, then **Add to Home Screen**. It opens full screen like an app.
+
+## What's in the rooms
+
+Four rooms take turns, each one a bit faster than the last: the bathroom, the kitchen, the living room
+(the floor is lava) and the backyard.
+
+- **Toilets** and other things a cat in star sunglasses should not be driving. Getting bonked costs a heart.
+- **Fluffy mats** are ramps. Toilets jump over them, so a mat is always safe.
+- **Ducks, cookies, cushions and lily pads** are for riding. Miss one and you go in.
+- **Striped lanes** flash a warning, then something enormous rolls through.
+- **Fish** are money, and eight of them charge a MEGA MEOW that blasts every toilet nearby into the sky.
+- **Catnip** gives you zoomies. Nothing can stop you for five seconds.
+- **A cardboard box** takes one hit for you.
+- **A cucumber** scares you several rows forward.
+
+Twenty fish buys a mystery box with a new cat inside. There are twelve cats.
+
+**Kitten mode** slows everything down and never takes a heart, for small players.
+
+## The code
+
+    index.html      the page, the menus and the styles
+    js/world.js     the rules. No drawing and no page, so the tests can run it
+    js/art.js       cats, hats, faces, and everything else drawn in code
+    js/view.js      draws a room, and what each event looks like
+    js/sound.js     every sound and the music, made on the spot with no audio files
+    js/main.js      keys, fingers, menus, saving, and the clock
+
+The rules report events such as `bonk`, `fish` and `megameow`. `SHOW` in `view.js` says what each one looks
+like and `PLAY` in `sound.js` says what it sounds like, so a new gag is usually one line in each.
+
+Easy things to change:
+
+- `road()` and `river()` in `world.js` set speeds and gaps. `n` is the room number.
+- `CHUNKS` in `world.js` is the deck that rooms are dealt from, and the first room each hazard shows up in.
+- `CATS` in `art.js` holds names, taglines and hats. A cat's colours are in `tools/build-art.py`.
+- `THEMES` and `GROUND` in `view.js` are the four rooms.
+
+## Tests
+
+    node --test
+
+One of them searches 96 generated rooms for a way through, then plays those key presses on the real rules,
+so no room ships that can't be finished without getting hit.
+
+## The art
+
+The bathroom sprites are cut from `art/source/mockup.png`. The other rooms, vehicles, hats and expressions
+are drawn in code to match. To recut the sprites or add a cat colour:
+
+    python3 -m venv /tmp/fhvenv && /tmp/fhvenv/bin/pip install pillow numpy scipy
+    /tmp/fhvenv/bin/python tools/build-art.py
+
+The font is [Titan One](https://fonts.google.com/specimen/Titan+One), under the SIL Open Font License.
