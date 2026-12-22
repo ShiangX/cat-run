@@ -86,7 +86,7 @@
   .logo .flush { color: #fff; } .logo .hour { color: var(--sun); }
   .logo em { display: block; margin-top: .5em; font: 400 .19em/1.2 "Titan One", system-ui, sans-serif; color: #fff; -webkit-text-stroke: .26em var(--ink); paint-order: stroke fill; }
   @keyframes jiggle { 50% { translate: 0 -.05em; rotate: 3deg; } }
-  .menu { display: grid; gap: 12px; justify-items: center; width: 100%; max-width: 720px; }
+  .menu { display: grid; gap: 12px; justify-items: center; width: 100%; max-width: 800px; }
   .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
   .big {
     font-size: 34px; padding: 14px 46px 16px; border-radius: 999px; background: var(--sun); border-width: 5px;
@@ -114,10 +114,12 @@
   .record .num { color: var(--pink); }
 
   /* ---- the cat closet */
-  #closet .card { max-width: 780px; }
+  #closet .card, #rooms .card { max-width: 780px; }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
   .top h2 { font-size: 32px; margin: 0; }
   .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(104px, 28%), 1fr)); gap: 10px; margin: 12px 0 16px; }
+  .cats.wide { grid-template-columns: repeat(auto-fill, minmax(min(156px, 45%), 1fr)); }
+  .wide .cat canvas { aspect-ratio: 11 / 8; border-radius: 14px; display: block; margin-bottom: 6px; }
   .cat { background: #fff; border-radius: 20px; padding: 6px 4px 9px; position: relative; font-family: inherit; }
   .cat canvas { width: 100%; aspect-ratio: 1; }
   .cat .name { display: block; font-size: 14px; line-height: 1.1; min-height: 2.2em; display: grid; place-items: center; }
@@ -156,6 +158,7 @@
   <div class="menu">
     <button class="big" id="play">Play</button>
     <div class="row">
+      <button class="chip" id="roomsBtn">Rooms</button>
       <button class="chip" id="closetBtn">Cat closet</button>
       <button class="chip" id="two" aria-pressed="false">2 cats</button>
       <button class="chip" id="kitten" aria-pressed="false">Kitten mode</button>
@@ -190,6 +193,14 @@
   </div>
 </div>
 
+<div class="screen veil" id="rooms" hidden>
+  <div class="card">
+    <div class="top"><h2>Pick a room</h2><button class="chip" id="roomsDone">Back</button></div>
+    <div class="cats wide" id="roomList"></div>
+    <p id="roomsLine" style="margin:0">Reach a room once and you can start there any time.</p>
+  </div>
+</div>
+
 <div class="screen veil" id="closet" hidden>
   <div class="card">
     <div class="top"><h2>Cat closet</h2><div class="fish num"><img src="art/fish.png" alt="Fish"><span id="bank">0</span></div></div>
@@ -212,6 +223,7 @@
 <script src="js/world.js"></script>
 <script src="js/art.js"></script>
 <script src="js/cats.js"></script>
+<script src="js/stages.js"></script>
 <script src="js/view.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/main.js"></script>

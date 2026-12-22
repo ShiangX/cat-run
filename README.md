@@ -25,12 +25,15 @@ On an iPad, open the link in Safari, tap Share, then **Add to Home Screen**. It 
 
 ## What's in the rooms
 
-Four rooms take turns, each one a bit faster than the last: the bathroom, the kitchen, the living room
-(the floor is lava) and the backyard.
+Eight rooms, each one a bit faster than the last: the bathroom, the kitchen, the living room (the floor is
+lava), the backyard, the beach, a snow day, a haunted house and outer space. Then they come around again,
+faster. Reach a room once and you can start there from **Rooms** on the front page.
+
+![Four of the rooms: the beach, a snow day, the haunted house and outer space](art/stages.jpg)
 
 - **Toilets** and other things a cat in star sunglasses should not be driving. Getting bonked costs a heart.
 - **Fluffy mats** are ramps. Toilets jump over them, so a mat is always safe.
-- **Ducks, cookies, cushions and lily pads** are for riding. Miss one and you go in.
+- **Ducks, cookies, sea turtles, ghosts** and other floating things are for riding. Miss one and you go in.
 - **Striped lanes** flash a warning, then something enormous rolls through.
 - **Fish** are money, and eight of them charge a MEGA MEOW that blasts every toilet nearby into the sky.
 - **Catnip** gives you zoomies. Nothing can stop you for five seconds.
@@ -47,7 +50,8 @@ Twenty fish buys a mystery box with a new cat inside. There are twelve cats.
     js/world.js     the rules. No drawing and no page, so the tests can run it
     js/art.js       the sprites, and the vehicles and furniture drawn in code
     js/cats.js      the twelve cats: back, front and side views, faces and hats
-    js/view.js      draws a room, and what each event looks like
+    js/stages.js    the eight rooms: their traffic, scenery, floors, walls and music
+    js/view.js      draws whichever room you're in, and what each event looks like
     js/sound.js     every sound and the music, made on the spot with no audio files
     js/main.js      keys, fingers, menus, saving, and the clock
 
@@ -59,7 +63,8 @@ Easy things to change:
 - `road()` and `river()` in `world.js` set speeds and gaps. `n` is the room number.
 - `CHUNKS` in `world.js` is the deck that rooms are dealt from, and the first room each hazard shows up in.
 - `LIST` in `cats.js` holds each cat's name, tagline, colours and hat. A new cat is one line.
-- `THEMES` and `GROUND` in `view.js` are the four rooms.
+- A new room is an entry in `stages.js`, its drawings in `DRAWN` in `art.js`, and a place in `THEMES` in
+  `world.js`. The tests say if a drawing is missing.
 
 ## Tests
 

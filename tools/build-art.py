@@ -119,7 +119,7 @@ def drivers():
     # white whiskers and the shine beside the arm touch the white lid, so claim them by hand
     shine = polygon(rgb.shape, box, [(206, 361), (214, 350), (250, 350), (262, 400), (243, 398), (225, 385)])
     mask = largest((~outside(rgb, area) & area) | shine)
-    for name, hue in dict(lime=95, cyan=190, gold=45).items():
+    for name, hue in dict(lime=95, cyan=190, gold=45, orange=24, red=2, blue=216, violet=276).items():
         save(finish(glasses(rgb, hue), mask), f'driver-{name}')
 
 

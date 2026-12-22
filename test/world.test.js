@@ -255,3 +255,17 @@ test('a cat left far behind gets a bubble ride to the front', () => {
   assert.ok(run(w, 2).includes('bubble'));
   assert.equal(slow.row, 9);
 });
+
+test('every stage in the running order has all of its art', () => {
+  const read = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '../js', f), 'utf8');
+  const Art = new Function(`${read('art.js')}; return Art;`)();
+  const Stages = new Function('Art', 'Rules', `${read('stages.js')}; return Stages;`)(Art, R);
+  for (const theme of R.THEMES) {
+    const stage = Stages.LIST[theme];
+    assert.ok(stage, `${theme} has no entry in stages.js`);
+    for (const sprite of [stage.car, stage.raft, `roll-${theme}`, ...stage.blocks]) assert.ok(Art.names.has(sprite), `${theme} needs a drawing called ${sprite}`);
+    for (const paint of ['floor', 'road', 'river', 'wall']) assert.equal(typeof stage[paint], 'function', `${theme} can't paint its ${paint}`);
+    assert.ok(['sink', 'launch', 'drift'].includes(stage.dunk) && ['drip', 'smoke', 'shiver'].includes(stage.after), `${theme}: dunk or after`);
+  }
+  assert.equal(new Set(R.THEMES).size, 8);
+});

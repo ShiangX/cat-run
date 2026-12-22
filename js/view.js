@@ -6,164 +6,12 @@ const View = (() => {
 
   const { INK, path, line, oval, box } = Art;
   const { COLS, BASKET } = Rules;
+  const CIRCLE = 0.8;           // seconds spent getting comfortable
   const FEET = 26;              // how far below the middle of a row things stand
-  const WIDE = 800;             // floor patterns repeat every eight tiles
-  const PAD = 18;               // and spill this far into the rows above and below
-
-  // ------------------------------------------------------------------ the four rooms
-
-  const THEMES = {
-    bathroom: {
-      name: 'The Bathroom', car: 'toilet', raft: 'duck', seat: 46, wet: '#7cc4ff', shade: '#0b5a6b',
-      blocks: ['plant', 'towels', 'soap', 'cup'], wall: ['#86e4e0', '#b4f3ef', '#3fb3b5'], splash: 'SPLOOSH!',
-    },
-    kitchen: {
-      name: 'The Kitchen', car: 'pot', raft: 'cookie', seat: 14, wet: '#9a6442', shade: '#7a4a20',
-      blocks: ['toaster', 'milk', 'tuna'], wall: ['#ffc9b0', '#ffdccb', '#d98a6a'], splash: 'CHOCO-SPLAT!',
-    },
-    livingroom: {
-      name: 'The Floor Is Lava', car: 'vacuum', raft: 'cushion', seat: 22, wet: '#ff8a3c', shade: '#5a2f1c',
-      blocks: ['books', 'lamp', 'cactus', 'plant'], wall: ['#b9a7ee', '#cbbcf7', '#7f68c4'], splash: 'HOT HOT HOT!',
-    },
-    garden: {
-      name: 'The Backyard', car: 'bin', raft: 'lily', seat: 4, wet: '#58c8dc', shade: '#1f5a2c',
-      blocks: ['bush', 'gnome', 'mushroom'], wall: ['#a8e4ff', '#c4eeff', '#c98d52'], splash: 'SPLOOSH!',
-    },
-  };
+  const { WIDE, PAD } = Stages;
 
   const dice = (seed) => Rules.seeded(seed);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-
-  // Anything near an end is drawn at the other end as well, so the pattern joins up.
-  const twice = (x) => (x < 90 ? [x, x + WIDE] : x > WIDE - 90 ? [x, x - WIDE] : [x]);
-
-  function blobs(c, y, seed, { gap = 33, r = [20, 31], fill = '#fff', edge = '#62a8ee', soft = '#d9ecff' }) {
-    const rnd = dice(seed);
-    const dots = [];
-    const count = Math.round(WIDE / gap);
-    for (let i = 0; i < count; i++) {
-      const at = (i * WIDE) / count + rnd() * 10, dy = y + (rnd() - 0.5) * 8, d = r[0] + rnd() * (r[1] - r[0]);
-      for (const x of twice(at)) dots.push([x, dy, d]);
-    }
-    for (const [x, dy, d] of dots) oval(c, x, dy, d + 5, d * 0.62 + 5, edge);
-    for (const [x, dy, d] of dots) oval(c, x, dy, d, d * 0.62, fill);
-    if (soft) for (const [x, dy, d] of dots) oval(c, x + d * 0.2, dy + d * 0.2, d * 0.62, d * 0.3, soft);
-  }
-  function scatter(seed, n, fn) {
-    const rnd = dice(seed);
-    for (let i = 0; i < n; i++) {
-      const at = rnd() * WIDE, y = rnd() * 100, k = rnd();
-      for (const x of twice(at)) fn(x, y, k);
-    }
-  }
-  function rails(c, fill, size = 13) {
-    for (const y of [-2, 100 - size + 2]) { box(c, -10, y, WIDE + 20, size, 0, fill); line(c, `M-10,${y} H${WIDE + 10} M-10,${y + size} H${WIDE + 10}`, INK, 5); }
-  }
-  function tiles(c, odd, a, b, grout, width = 5) {
-    for (let i = 0; i < 8; i++) { c.fillStyle = (i + odd) % 2 ? a : b; c.fillRect(i * 100, 0, 100.5, 100.5); }
-    if (!grout) return;
-    c.fillStyle = grout;
-    for (let i = 0; i <= 8; i++) c.fillRect(i * 100 - width / 2, 0, width, 100);
-    c.fillRect(0, -width / 2, WIDE, width);
-    c.fillRect(0, 100 - width / 2, WIDE, width);
-  }
-
-  // Each paints one row, 800 units long and 100 tall, that joins up with itself end to end.
-  const GROUND = {
-    bathroom: {
-      floor: (c, odd) => tiles(c, odd, '#74dfdb', '#7be3de', '#aef2ee'),
-      road(c) {
-        box(c, 0, 4, WIDE, 92, 0, '#a5d8ff');
-        scatter(5, 16, (x, y, k) => line(c, `M${x},${22 + y * 0.56} h${30 + k * 50}`, '#c6e8ff', 6));
-        blobs(c, 3, 11, {}); blobs(c, 95, 12, {});
-        scatter(6, 22, (x, y, k) => { oval(c, x, 18 + y * 0.64, 4 + k * 7, 4 + k * 7, 'rgba(255,255,255,.75)'); oval(c, x - 2, 16 + y * 0.64, 1.6 + k * 2, 1.6 + k * 2, '#fff'); });
-      },
-      river(c) {
-        box(c, 0, 0, WIDE, 100, 0, '#3b8fe6');
-        scatter(8, 26, (x, y, k) => line(c, `M${x},${22 + y * 0.6} q${14 + k * 8},-10 ${28 + k * 16},0`, k > 0.5 ? '#6fb8f8' : '#2f7bd0', 5));
-        rails(c, '#fbf5ff', 14);
-      },
-    },
-    kitchen: {
-      floor(c) {
-        box(c, 0, 0, WIDE, 100.5, 0, '#fff3da');
-        c.fillStyle = '#ffdcae';
-        for (let i = 0; i < 16; i++) c.fillRect(i * 50, i % 2 ? 50 : 0, 50.5, 50.5);
-      },
-      road(c) {
-        box(c, 0, 2, WIDE, 96, 0, '#fff4f1');
-        c.fillStyle = 'rgba(255,104,112,.42)';
-        for (let x = 0; x < WIDE; x += 50) c.fillRect(x, 2, 25, 96);
-        for (let y = 2; y < 98; y += 48) c.fillRect(0, y, WIDE, 24);
-        const lace = { gap: 25, r: [15, 15.1], edge: '#e98a8f', soft: null };
-        c.save(); c.beginPath(); c.rect(0, -PAD, WIDE, PAD + 4); c.rect(0, 96, WIDE, PAD); c.clip();
-        blobs(c, 2, 1, lace); blobs(c, 98, 2, lace); c.restore();
-      },
-      river(c) {
-        box(c, 0, 0, WIDE, 100, 0, '#80513a');
-        scatter(9, 24, (x, y, k) => line(c, `M${x},${22 + y * 0.6} q${16 + k * 10},-11 ${32 + k * 18},0`, k > 0.4 ? '#a06a4a' : '#6c4230', 6));
-        scatter(4, 9, (x, y) => box(c, x, 24 + y * 0.5, 15, 13, 5, '#fff3ea'));
-        rails(c, '#dfe5f2', 13);
-      },
-    },
-    livingroom: {
-      floor(c, odd) {
-        box(c, 0, 0, WIDE, 100, 0, odd ? '#e3aa6b' : '#dda262');
-        for (const y of [0, 50]) line(c, `M0,${y} H${WIDE}`, '#c48848', 4);
-        for (let i = 0; i < 4; i++) line(c, `M${i * 200 + (odd ? 60 : 140)},0 v50 M${i * 200 + (odd ? 160 : 30)},50 v50`, '#c48848', 4);
-        scatter(odd ? 21 : 22, 10, (x, y, k) => line(c, `M${x},${8 + y * 0.84} h${20 + k * 40}`, 'rgba(150,90,40,.28)', 3));
-      },
-      road(c) {
-        box(c, 0, 0, WIDE, 100, 0, '#6fcd80');
-        for (let x = 8; x < WIDE; x += 20) line(c, `M${x},-2 v-9 M${x},102 v9`, '#fff0cf', 6);
-        line(c, `M0,0 H${WIDE} M0,100 H${WIDE}`, '#3e9c55', 5);
-        box(c, 0, 13, WIDE, 74, 0, '#747a96');
-        line(c, `M0,13 H${WIDE} M0,87 H${WIDE}`, '#fff', 4);
-        for (let x = 20; x < WIDE; x += 100) line(c, `M${x},50 h50`, '#ffe36e', 7);
-      },
-      river(c) {
-        box(c, 0, 0, WIDE, 100, 0, '#ff6a2e');
-        scatter(3, 20, (x, y, k) => oval(c, x, 16 + y * 0.7, 18 + k * 32, 6 + k * 8, k > 0.5 ? '#ff9a34' : '#f04a22'));
-        scatter(13, 11, (x, y, k) => oval(c, x, 22 + y * 0.6, 7 + k * 15, 3 + k * 5, '#ffe14d'));
-        const crust = { gap: 32, r: [16, 27], fill: '#6d3a45', edge: INK, soft: '#8a4d55' };
-        blobs(c, 0, 31, crust); blobs(c, 100, 32, crust);
-      },
-    },
-    garden: {
-      floor(c, odd) {
-        box(c, 0, 0, WIDE, 100.5, 0, odd ? '#8edb69' : '#84d25f');
-        scatter(odd ? 41 : 42, 14, (x, y) => line(c, `M${x},${10 + y * 0.8} l-5,-9 m5,9 l1,-12 m-1,12 l7,-8`, '#63b445', 4));
-        scatter(odd ? 43 : 44, 5, (x, y, k) => {
-          for (let i = 0; i < 5; i++) oval(c, x + Math.cos(i * 1.256) * 5, 14 + y * 0.7 + Math.sin(i * 1.256) * 5, 4, 4, k > 0.5 ? '#fff' : '#ffc6e0');
-          oval(c, x, 14 + y * 0.7, 3.4, 3.4, '#ffd43d');
-        });
-      },
-      road(c) {
-        box(c, 0, 2, WIDE, 96, 0, '#e8c791');
-        scatter(51, 26, (x, y, k) => oval(c, x, 14 + y * 0.72, 5 + k * 13, 3 + k * 6, k > 0.5 ? '#f3dab0' : '#d2ab72'));
-        const grass = { gap: 26, r: [15, 24], fill: '#70c750', edge: '#4d9d37', soft: '#8edb69' };
-        blobs(c, 0, 52, grass); blobs(c, 100, 53, grass);
-      },
-      river(c) {
-        box(c, 0, 0, WIDE, 100, 0, '#45b7d2');
-        scatter(61, 24, (x, y, k) => line(c, `M${x},${22 + y * 0.58} q${14 + k * 8},-9 ${28 + k * 16},0`, k > 0.5 ? '#86dcec' : '#339fbd', 5));
-        const stones = { gap: 40, r: [18, 25], fill: '#b7bfd0', edge: INK, soft: '#d3d9e6' };
-        blobs(c, 0, 62, stones); blobs(c, 100, 63, stones);
-      },
-    },
-  };
-
-  function dashGround(c) {
-    box(c, 0, 0, WIDE, 100, 0, '#4f4868');
-    for (let x = 0; x < WIDE; x += 100) line(c, `M${x + 34},32 l22,18 l-22,18 M${x + 58},32 l22,18 l-22,18`, '#6d6590', 9);
-    for (const y of [-2, 86]) {
-      box(c, 0, y, WIDE, 16, 0, '#ffd43d');
-      c.save(); c.beginPath(); c.rect(0, y, WIDE, 16); c.clip();
-      for (let x = -20; x < WIDE + 20; x += 40) path(c, `M${x},${y + 16} l16,-16 h20 l-16,16Z`, INK);
-      c.restore();
-      line(c, `M0,${y} H${WIDE} M0,${y + 16} H${WIDE}`, INK, 4);
-    }
-  }
 
   // ------------------------------------------------------------------ state
 
@@ -208,7 +56,7 @@ const View = (() => {
       const c = s.getContext('2d');
       c.scale(s.width / WIDE, k);
       c.translate(0, PAD);
-      (kind === 'dash' ? dashGround : GROUND[theme][kind])(c, odd);
+      (kind === 'dash' ? Stages.dash : Stages.LIST[theme][kind])(c, odd);
       strips.set(key, s);
     }
     return s;
@@ -269,18 +117,18 @@ const View = (() => {
       cam.shake = 0.45;
     },
     splash(e, x, y, world) {
-      const th = THEMES[world.room.theme];
-      word(th.splash, x, y - 140, { size: 60, colour: world.room.theme === 'livingroom' ? '#ffd43d' : '#c9ecff', life: 1.2 });
+      const th = Stages.of(world);
+      word(th.splash, x, y - 140, { size: 60, colour: th.dunk === 'sink' ? '#fff' : '#ffd43d', life: 1.2 });
       burst(x, y, 34, () => ({ ...spray(420, 420), colour: pick([th.wet, '#fff', th.wet]), r: 12, life: 0.95 }));
     },
-    board: (e, x, y, world) => burst(x, y + 26, 8, () => ({ ...spray(170, 120), colour: THEMES[world.room.theme].wet, r: 7, life: 0.45 })),
-    skim: (e, x, y, world) => burst(x, y + 20, 10, () => ({ ...spray(260, 180), colour: THEMES[world.room.theme].wet, r: 8, life: 0.5 })),
+    board: (e, x, y, world) => burst(x, y + 26, 8, () => ({ ...spray(170, 120), colour: Stages.of(world).wet, r: 7, life: 0.45 })),
+    skim: (e, x, y, world) => burst(x, y + 20, 10, () => ({ ...spray(260, 180), colour: Stages.of(world).wet, r: 8, life: 0.5 })),
     mat: (e, x, y) => burst(x, y + 20, 5, () => ({ ...spray(110, 40), colour: '#ffb0ae', r: 8, life: 0.4, g: 100 })),
     leap: (e, x, y) => word(pick(['wheee!', 'yahoo!', 'coming through!', 'scuse me!']), x + 40, y - 230, { size: 34, life: 0.8 }),
-    smash(e) {
+    smash(e, x, y, world) {
       flying.push({ x: e.x * 100, y: -e.row * 100, t: 0, vx: (Math.random() - 0.5) * 900, spin: (Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 6) });
       burst(e.x * 100, -e.row * 100 - 40, 10, () => ({ ...spray(420, 150), shape: 'star', colour: '#ffd43d', r: 12, life: 0.6 }));
-      if (Math.random() < 0.5) word(pick(['AAAAH!', 'MY TOILET!', 'BYE!', 'SORRYYY!']), e.x * 100, -e.row * 100 - 120, { size: 36, life: 0.8 });
+      if (Math.random() < 0.5) word(pick(['AAAAH!', `MY ${Stages.of(world).ride}!`, 'BYE!', 'SORRYYY!']), e.x * 100, -e.row * 100 - 120, { size: 36, life: 0.8 });
     },
     meow: (e, x, y) => word(pick(['mew', 'mrrp?', 'meow', 'prrt!', 'mow', 'MEOW.', 'mrow?', 'blep']), x + 50, y - 140, { size: 36, life: 0.8 }),
     megameow(e, x, y) { word('MEEEOOOWWW!!!', BASKET * 100, y - 190, { size: 92, colour: '#ffd43d', life: 1.7 }); cam.shake = 0.9; },
@@ -302,7 +150,7 @@ const View = (() => {
   // ------------------------------------------------------------------ drawing the world
 
   function block(world, look) {
-    const list = THEMES[world.room.theme].blocks;
+    const list = Stages.of(world).blocks;
     return list[look % list.length];
   }
 
@@ -340,13 +188,13 @@ const View = (() => {
         line(ctx, `M${bx},${by} h${-row.dir * long}`, 'rgba(255,255,255,.85)', 7);
       }
     }
-    Art.draw(ctx, THEMES[world.room.theme].car, x, y - high * 100 - Math.abs(Math.sin(clock * 11 + i * 2)) * 4, {
+    Art.draw(ctx, Stages.of(world).car, x, y - high * 100 - Math.abs(Math.sin(clock * 11 + i * 2)) * 4, {
       flip: row.dir < 0, turn: -row.dir * rise * 1.1 + Math.sin(clock * 11 + i) * 0.02,
     });
   }
 
   function drawRaft(world, row, r, raft, busy) {
-    const th = THEMES[world.room.theme];
+    const th = Stages.of(world);
     for (let i = 0; i < raft.len; i++) {
       const x = (raft.x + i) * 100;
       const dip = busy.has(raft) && busy.get(raft).has(i) ? 7 : 0;
@@ -374,12 +222,12 @@ const View = (() => {
     }
     if (roll.kind !== 'roll') return;
     const x = roll.x * 100;
-    if (world.room.theme === 'bathroom') {
-      const from = row.dir > 0 ? -1200 : 2000;
-      box(ctx, Math.min(from, x), y + 6, Math.abs(x - from), 34, 0, '#fffdf8');
-      line(ctx, `M${from},${y + 6} H${x} M${from},${y + 40} H${x}`, INK, 5);
+    const { streak } = Stages.of(world);
+    if (streak) {
+      const [fill, edge] = streak, from = row.dir > 0 ? -1200 : 2000, wide = edge ? 34 : 9;
+      box(ctx, Math.min(from, x), y + 40 - wide, Math.abs(x - from), wide, 0, fill);
+      if (edge) line(ctx, `M${from},${y + 6} H${x} M${from},${y + 40} H${x}`, edge, 5);
     }
-    if (world.room.theme === 'livingroom') line(ctx, `M${row.dir > 0 ? -1200 : 2000},${y + 34} H${x}`, '#7e4fd6', 9);
     shadow(x, y + 38, 86);
     Art.draw(ctx, `roll-${world.room.theme}`, x, y - 58 - Math.abs(Math.sin(x * 0.012)) * 14, { turn: x / 98 });
   }
@@ -394,12 +242,26 @@ const View = (() => {
     const x = at.x * 100 + (snug ? (p.seat ? 26 : -26) : 0);
     const ground = -at.y * 100 + FEET;
     const row = world.room.rows[p.row];
-    const theme = THEMES[world.room.theme];
+    const theme = Stages.of(world);
 
     if (s.kind === 'nap') {
-      const breath = Math.sin(clock * 2.4);
-      const settle = Math.min(1, world.phase.t * 3);
-      Cats.draw(ctx, id, x - 6, ground - 34 - (1 - settle) * 60, { parts: 'head', mood: 'sleep', tilt: 0.2 + breath * 0.02, bob: breath * 5, t: clock });
+      const bed = ground - 74;                             // the cushion in the basket
+      const since = world.phase.t;
+      if (since < CIRCLE) {                                // every cat turns in a circle before lying down
+        const look = ['up', 'right', 'down', 'left', 'up', 'right', 'down'][Math.floor((since / CIRCLE) * 7)];
+        Cats.draw(ctx, id, x, bed + 14 - Math.abs(Math.sin(since * 20)) * 9, { look, mood: 'joy', stride: Math.sin(since * 20), t: clock });
+      } else {
+        const plop = 1 + 0.16 * Math.exp(-(since - CIRCLE) * 9) * Math.cos((since - CIRCLE) * 26);
+        ctx.save(); ctx.translate(x, bed + 22); ctx.scale(plop, 2 - plop);
+        Cats.nap(ctx, id, 0, 0, { t: clock });
+        ctx.restore();
+      }
+      return;
+    }
+    if (!still && p.idle > 9 && s.kind === 'sit' && !p.ride && p.meow <= 0 && world.phase.kind === 'play') {
+      shadow(x, ground + 2, 70);
+      Cats.nap(ctx, id, x, ground + 4, { t: clock });
+      snore(x - 20, ground - 96);
       return;
     }
     if (s.kind === 'oops') return drawOops(world, p, s, x, ground, id, theme);
@@ -407,9 +269,10 @@ const View = (() => {
     const trail = trails[p.seat];
     if (p.zoom > 0) drawRainbow(trail);
 
-    let mood = 'happy';
+    let mood = 'happy', shake = 0;
     if (Math.sin(clock * 0.9 + p.seat * 2) > 0.985) mood = 'blink';
     if (p.soggy > 0) mood = 'grump';
+    if (p.soggy > 0 && theme.after === 'shiver') shake = Math.sin(clock * 55) * 3;
     if (p.zoom > 0) mood = 'zoom';
     if (p.meow > 0) mood = 'meow';
 
@@ -432,7 +295,6 @@ const View = (() => {
       else if (p.idle > (still ? 0 : 1.1)) {                        // left alone, a cat turns around and stares at you
         look = 'down';
         tilt = Math.sin(clock * 1.4) * 0.07;
-        if (!still && p.idle > 9 && p.meow <= 0) { mood = 'sleep'; tilt = 0.14; }
       }
       const thump = Math.max(0, 1 - p.idle * 9);
       sy *= 1 - thump * 0.13; sx *= 1 + thump * 0.13;
@@ -443,12 +305,12 @@ const View = (() => {
 
     if (!p.ride) shadow(x, ground + 2, 36, Math.max(0.45, 1 - at.lift * 0.2));
     const ghost = p.guard > 0 && p.zoom <= 0 && Math.floor(clock * 14) % 2 ? 0.45 : 1;
-    Cats.draw(ctx, id, x, ground - lift, {
+    Cats.draw(ctx, id, x + shake, ground - lift, {
       look, mood, stride, sx, sy, turn, tilt, bob, boxed: p.box, t: clock, alpha: ghost,
     });
 
     if (p.soggy > 0 && Math.random() < 0.3) {
-      const hot = world.room.theme === 'livingroom';
+      const hot = theme.after === 'smoke';
       burst(x + (Math.random() - 0.5) * 70, ground - lift - 60 - Math.random() * 60, 1, () => (hot
         ? { vx: 0, vy: -90, colour: 'rgba(70,50,60,.55)', r: 13, life: 0.7, g: -60 }
         : { vx: 0, vy: 40, colour: theme.wet, r: 7, life: 0.45, g: 700 }));
@@ -458,7 +320,6 @@ const View = (() => {
       ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 6; ctx.stroke();
       line(ctx, `M${x - 62},${ground - lift - 110} q12,-30 40,-38`, '#fff', 9);
     }
-    if (!still && p.idle > 9 && s.kind === 'sit' && world.phase.kind === 'play') snore(x + 40, ground - 130);
     if (!still && world.players.length > 1) badge(p.seat, x, ground - lift - 178);
   }
 
@@ -495,7 +356,12 @@ const View = (() => {
       if (k < 1) Cats.draw(ctx, id, x + k * 260 * (p.seat ? -1 : 1), ground - 40 - Math.sin(k * 2.2) * 720, { look: 'down', mood: 'dizzy', turn: s.t * 15, size: 1 + k * 0.5, t: clock });
       return;
     }
-    if (world.room.theme === 'livingroom') {            // the lava launches you
+    if (theme.dunk === 'drift') {                       // nothing under you but stars
+      const k = Math.min(1, s.t / 1.35);
+      Cats.draw(ctx, id, x + k * 120, ground - k * 170, { look: 'down', mood: 'shock', turn: s.t * 3.4, size: 1 - k * 0.75, t: clock });
+      return;
+    }
+    if (theme.dunk === 'launch') {                      // the lava has opinions
       const k = s.t / 1.35;
       const y = ground - Math.sin(Math.min(1, k) * Math.PI) * 430;
       if (Math.random() < 0.7) burst(x, y, 1, () => ({ ...spray(60), colour: pick(['#ff9a34', 'rgba(70,50,60,.6)', '#ffe14d']), r: 13, life: 0.6, g: -100 }));
@@ -537,40 +403,6 @@ const View = (() => {
     ctx.fillStyle = fill; ctx.fillText(text, x, y);
   }
 
-  function drawWall(world, last, from, to) {
-    const th = THEMES[world.room.theme];
-    const [a, b, c] = th.wall;
-    const y = -last * 100 - 50;
-    ctx.fillStyle = a; ctx.fillRect(from, y - 1600, to - from, 1600);
-    if (world.room.theme === 'garden') {
-      for (let x = Math.floor(from / 60) * 60; x < to; x += 60) { path(ctx, `M${x + 3},${y} v-110 l27,-26 l27,26 v110Z`, '#e8b578', 6); }
-      line(ctx, `M${from},${y - 34} H${to} M${from},${y - 84} H${to}`, '#c98d52', 9);
-      for (const [x, dy] of [[-380, 260], [90, 230], [720, 280], [1240, 240]]) { oval(ctx, x, y - dy, 70, 30, '#fff'); oval(ctx, x + 46, y - dy - 16, 46, 30, '#fff'); oval(ctx, x - 40, y - dy - 6, 40, 24, '#fff'); }
-      return;
-    }
-    if (world.room.theme === 'bathroom') {
-      ctx.fillStyle = b;
-      for (let x = Math.floor(from / 100) * 100; x < to; x += 100) ctx.fillRect(x + 48, y - 1600, 5, 1600);
-      for (let k = 1; k < 16; k++) ctx.fillRect(from, y - k * 100, to - from, 5);
-    } else {
-      ctx.fillStyle = b;
-      for (let x = Math.floor(from / 80) * 80; x < to; x += 80) ctx.fillRect(x, y - 1600, 40, 1600);
-    }
-    ctx.fillStyle = c; ctx.fillRect(from, y - 14, to - from, 14);
-    line(ctx, `M${from},${y - 14} H${to}`, 'rgba(43,18,40,.35)', 4);
-    if (world.room.theme === 'bathroom') { for (const x of [120, 690, -480, 1300]) Art.draw(ctx, 'rail', x, y - 120); } else {
-      [[110, 7], [690, 10], [-420, 4], [1240, 8]].forEach(([x, i]) => portrait(x, y - 132, Cats.LIST[(i + world.room.number) % Cats.LIST.length].id));
-    }
-  }
-
-  function portrait(x, y, id) {
-    box(ctx, x - 70, y - 72, 140, 150, 10, '#e0a04c', 8);
-    box(ctx, x - 54, y - 56, 108, 118, 4, '#fff3dc', 6);
-    ctx.save(); ctx.beginPath(); ctx.rect(x - 51, y - 53, 102, 112); ctx.clip();
-    Cats.draw(ctx, id, x, y + 82, { look: 'down', mood: 'grump', size: 0.78 });
-    ctx.restore();
-  }
-
   function render(world, dt, { title = false } = {}) {
     clock += dt;
     const { rows } = world.room;
@@ -578,7 +410,7 @@ const View = (() => {
     const tall = H / tile;
     const lead = world.lead();
     const want = Rules.pose(lead).y - tall * (title ? 0.4 : 0.3);
-    const high = Math.max(-1.6, last + 2.4 - tall);
+    const high = Math.max(-1.6, last + 2.9 - tall);
     const target = Math.max(title ? -9 : -1.6, Math.min(high, want));
     cam.y = cam.set ? cam.y + (target - cam.y) * Math.min(1, dt * 7) : target;
     cam.set = true;
@@ -594,7 +426,7 @@ const View = (() => {
     const { theme } = world.room;
 
     // ground
-    if (cam.y + tall > last - 1) drawWall(world, last, from, to);
+    if (cam.y + tall > last - 1) Stages.of(world).wall(ctx, -last * 100 - 50, from, to, world.room.number);
     for (let r = r1; r >= r0; r--) layStrip(strip(theme, 'floor', Math.abs(r) % 2), -r * 100, -50, from, to, false);
     for (let r = r1; r >= Math.max(0, r0); r--) {
       const row = rows[r];
@@ -604,7 +436,7 @@ const View = (() => {
       if (row.mats) for (const m of row.mats) Art.draw(ctx, 'mat', m * 100, -r * 100 + 8);
     }
     ctx.globalAlpha = 0.2;
-    ctx.fillStyle = THEMES[theme].shade;
+    ctx.fillStyle = Stages.LIST[theme].shade;
     const top = -last * 100 - 50, bottom = -r0 * 100 + 60;
     ctx.fillRect(from, top, -58 - from, bottom - top);
     ctx.fillRect(858, top, to - 858, bottom - top);
@@ -662,7 +494,7 @@ const View = (() => {
     shadow(x, y, 120);
     Art.draw(ctx, 'basket', x, y);
     const napping = world.players.find((p) => p.state.kind === 'nap');
-    if (napping) return snore(x + 60, y - 170);
+    if (napping) return world.phase.t > CIRCLE + 0.3 && snore(x - 10, y - 200);
     const beat = 1 + Math.sin(clock * 5) * 0.12;
     for (const side of [-1, 1]) {
       for (const [a, d] of [[-0.62, 162], [-0.22, 168]]) {
@@ -676,7 +508,7 @@ const View = (() => {
   }
 
   function drawEffects(world, dt) {
-    const car = THEMES[world.room.theme].car;
+    const car = Stages.of(world).car;
     for (const w of world.waves) {
       for (let i = 0; i < 4; i++) {
         const r = (w.r - i * 0.55) * 100;
@@ -737,7 +569,7 @@ const View = (() => {
   }
 
   return {
-    init, render, on, enterRoom, THEMES,
+    init, render, on, enterRoom,
     setCats(list) { picks = list; },
     setIris(v) { iris = v; },
     party() { confetti(BASKET * 100, -cam.y * 100 - (H / u) * 0.7, 60); },

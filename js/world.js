@@ -17,7 +17,7 @@
   const ZOOM = 5;              // seconds of zoomies from one catnip
   const STRAGGLE = 6;          // rows behind before a bubble comes to get you
 
-  const THEMES = ['bathroom', 'kitchen', 'livingroom', 'garden'];
+  const THEMES = ['bathroom', 'kitchen', 'livingroom', 'garden', 'beach', 'snow', 'haunted', 'space'];
   const STEP = { up: [0, 1], down: [0, -1], left: [-1, 0], right: [1, 0] };
 
   const wrap = (x) => ((x - LOOP_FROM) % LOOP + LOOP) % LOOP + LOOP_FROM;
@@ -215,7 +215,7 @@
   // ------------------------------------------------------------------ the world
 
   class World {
-    constructor({ seats = 1, easy = false, seed = Date.now() } = {}) {
+    constructor({ seats = 1, easy = false, room = 1, seed = Date.now() } = {}) {
       this.rand = seeded(seed);
       this.easy = easy;
       this.events = [];
@@ -225,7 +225,7 @@
       this.meter = 0;
       this.tally = { bonk: 0, splash: 0, meow: 0, smash: 0 };
       this.players = Array.from({ length: seats }, (_, seat) => ({ seat, hearts: HEARTS }));
-      this.enter(1);
+      this.enter(room);
     }
 
     enter(number) {
@@ -239,7 +239,7 @@
         Object.assign(p, {
           row: 0, x, face: 'up', state: { kind: 'sit' }, safe: { row: 0, x },
           ride: null, box: false, zoom: 0, guard: 0, soggy: 0, idle: 0, meow: 0, next: null, hops: 0,
-          hearts: number === 1 ? HEARTS : Math.min(HEARTS, p.hearts + 1),
+          hearts: Math.min(HEARTS, p.hearts + 1),
         });
       }
     }

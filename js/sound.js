@@ -124,7 +124,7 @@ const Sound = (() => {
       } else meow(1.5, 0.8, 0.4, 0.15);
     },
     splash() { noise(0.55, [500, 2200, 600], { loud: 0.6, q: 0.6 }); meow(0.75, 0.55, 0.45, 0.45); },
-    board: (e, theme) => (theme === 'bathroom' ? quack() : tone([[0, 200], [0.09, 330], [0.16, 260]], { type: 'sine', loud: 0.22 })),
+    board: (e, stage) => (stage.raft === 'duck' ? quack() : tone([[0, 200], [0.09, 330], [0.16, 260]], { type: 'sine', loud: 0.22 })),
     skim: () => noise(0.12, [1500, 3000], { loud: 0.22 }),
     mat: () => noise(0.1, [700, 400], { loud: 0.2, type: 'lowpass' }),
     leap: () => tone([[0, 420], [0.22, 1150], [0.5, 520]], { type: 'triangle', loud: 0.16, wobble: 14 }),
@@ -143,9 +143,9 @@ const Sound = (() => {
     prize() { chord([72, 76, 79, 84, 88, 91, 96], 0.07, { type: 'square', loud: 0.12 }); meow(1.2, 0.5, 0.5, 0.5); },
   };
 
-  function play(name, e, theme) {
+  function play(name, e, stage) {
     if (!sfxOn || !ac || ac.state !== 'running' || !PLAY[name]) return;
-    PLAY[name](e, theme);
+    PLAY[name](e, stage);
     if (name === 'fish' && e.full) PLAY.charged();
   }
 
@@ -158,24 +158,25 @@ const Sound = (() => {
     [76, 0, 79, 0, 76, 0, 72, 74], [74, 0, 71, 0, 67, 0, 0, 0], [72, 0, 76, 0, 81, 0, 79, 76], [79, 0, 0, 78, 79, 0, 0, 0],
     [77, 0, 81, 0, 77, 0, 74, 72], [76, 0, 79, 0, 84, 0, 0, 0], [83, 0, 81, 0, 79, 77, 74, 71], [72, 0, 0, 0, 0, 71, 72, 74],
   ];
-  const KEYS = { bathroom: 0, kitchen: 3, livingroom: -4, garden: 5 };
-  const LEAD = { bathroom: 'square', kitchen: 'triangle', livingroom: 'sawtooth', garden: 'square' };
   let step = 0, nextAt = 0;
 
   /** Call every frame. Books notes a little ahead, so a slow frame never makes the band stumble. */
-  function band(theme, tempo = 1) {
+  function band({ key, lead, minor }, tempo = 1) {
+    // spooky rooms play the same tune with the happy notes taken down a step
+    const mood = (n) => n - (minor && [4, 9].includes(n % 12) ? 1 : 0);
+    const note = (n) => hz(mood(n) + key);
     if (!ac || ac.state !== 'running' || !musicOn) { nextAt = 0; return; }
     if (nextAt < ac.currentTime) nextAt = ac.currentTime + 0.05;
     while (nextAt < ac.currentTime + 0.14) {
-      const bar = Math.floor(step / 8) % 8, beat = step % 8, key = KEYS[theme];
+      const bar = Math.floor(step / 8) % 8, beat = step % 8;
       const after = nextAt - ac.currentTime;
       if (beat % 4 === 0) {
-        const n = hz(BASS[bar] + key + (beat ? 7 : 0) - 0);
+        const n = hz(mood(BASS[bar]) + (key > 6 ? key - 12 : key) + (beat ? 7 : 0));
         tone([[0, n], [0.24, n * 0.985]], { type: 'triangle', loud: 0.95, after, to: tunes });
       }
-      if (beat % 4 === 2) for (const n of CHORDS[bar]) tone([[0, hz(n + key)], [0.09, hz(n + key)]], { type: 'triangle', loud: 0.28, after, to: tunes });
+      if (beat % 4 === 2) for (const n of CHORDS[bar]) tone([[0, note(n)], [0.09, note(n)]], { type: 'triangle', loud: 0.28, after, to: tunes });
       const n = TUNE[bar][beat];
-      if (n) tone([[0, hz(n + key)], [0.17, hz(n + key)]], { type: LEAD[theme], loud: LEAD[theme] === 'triangle' ? 0.6 : 0.2, after, to: tunes });
+      if (n) tone([[0, note(n)], [0.17, note(n)]], { type: lead, loud: lead === 'triangle' ? 0.6 : 0.2, after, to: tunes });
       if (beat % 2) noise(0.035, [7000, 6000], { loud: 0.12, after, to: tunes });
       step++;
       nextAt += (step % 2 ? 0.185 : 0.145) / tempo;       // a bit of swing

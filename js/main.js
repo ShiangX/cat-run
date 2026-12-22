@@ -9,7 +9,7 @@
   // ------------------------------------------------------------------ what's remembered between visits
 
   const KEY = 'flush-hour';
-  const save = { best: 0, bank: 0, cats: ['biscuit', 'mochi'], picks: ['biscuit', 'mochi'], seats: 1, easy: false, music: true, sfx: true };
+  const save = { best: 0, bank: 0, cats: ['biscuit', 'mochi'], picks: ['biscuit', 'mochi'], seats: 1, reached: 1, easy: false, music: true, sfx: true };
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY))); } catch { /* first visit, or storage is off */ }
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* play on without it */ } };
 
@@ -20,11 +20,13 @@
   let wipe = null;               // { t, then }, the paw print between rooms
   let last = 0, owed = 0;
 
-  const screens = ['title', 'over', 'paused', 'closet', 'prize'];
+  let from = 1;                  // the room this run started in
+
+  const screens = ['title', 'over', 'paused', 'rooms', 'closet', 'prize'];
   const show = (...open) => { for (const s of screens) $(s).hidden = !open.includes(s); };
 
   function fresh() {
-    world = new Rules.World({ seats: save.seats, easy: save.easy });
+    world = new Rules.World({ seats: save.seats, easy: save.easy, room: from });
     View.setCats(save.picks);
     View.enterRoom();
     paintSeats();
@@ -33,14 +35,15 @@
 
   function home() {
     mode = 'title';
+    from = 1;
     fresh();
     $('hud').hidden = true;
     show('title');
     paintTitle();
   }
 
-  function start() {
-    if (mode !== 'title') fresh();
+  function start(room = from) {
+    if (mode !== 'title' || room !== from) { from = room; fresh(); }
     mode = 'play';
     $('hud').hidden = false;
     show();
@@ -51,7 +54,7 @@
   function announce() {
     const { number, theme } = world.room;
     const sign = $('sign');
-    sign.querySelector('h2').textContent = View.THEMES[theme].name;
+    sign.querySelector('h2').textContent = Stages.LIST[theme].name;
     sign.querySelector('p').textContent = number === 1 ? 'Get to the basket!' : `Room ${number}`;
     sign.classList.remove('show');
     void sign.offsetWidth;                                  // restart the animation
@@ -130,6 +133,27 @@
     press('music', save.music); press('pMusic', save.music);
     press('sfx', save.sfx); press('pSfx', save.sfx);
     Sound.set(save);
+  }
+
+  // ------------------------------------------------------------------ picking a room
+
+  function openRooms() {
+    show('rooms');
+    $('roomList').replaceChildren(...Rules.THEMES.map((theme, i) => {
+      const number = i + 1, stage = Stages.LIST[theme], open = number <= save.reached;
+      const b = document.createElement('button');
+      b.className = `cat ${open ? '' : 'shy'}`;
+      b.innerHTML = `<canvas width="330" height="240"></canvas><span class="name">${open ? stage.name : `Room ${number}`}</span>`;
+      const c = b.firstChild.getContext('2d');
+      c.scale(1.2, 1.2);
+      if (open) for (const [kind, y] of [['floor', 0], ['floor', 150], ['road', 80]]) { c.save(); c.translate(-60, y); stage[kind](c, 0); c.restore(); }
+      Art.draw(c, stage.car, 132, 172, { sx: 0.86, sy: 0.86 });
+      b.onclick = () => {
+        Sound.wake();
+        if (open) { Sound.play('click'); start(number); } else { Sound.play('bump'); $('roomsLine').textContent = `Nap in the basket in room ${number - 1} to open this one.`; }
+      };
+      return b;
+    }));
   }
 
   // ------------------------------------------------------------------ the cat closet
@@ -249,7 +273,7 @@
     const go = {
       title: start, paused: resume, over: () => { if (!$('over').hidden && performance.now() - overAt > 900) (e.code === 'Escape' ? home : start)(); },
     };
-    if (!$('closet').hidden) { if (e.code === 'Escape') home(); } else if ($('prize').hidden) go[mode]();
+    if (!$('closet').hidden || !$('rooms').hidden) { if (e.code === 'Escape') home(); } else if ($('prize').hidden) go[mode]();
     e.preventDefault();
   });
 
@@ -290,6 +314,8 @@
   click('resume', resume);
   click('quit', home);
   click('pause', pause);
+  click('roomsBtn', openRooms);
+  click('roomsDone', home);
   click('closetBtn', openCloset);
   click('closetDone', home);
   click('openBox', openBox);
@@ -309,7 +335,7 @@
     if (e.type === 'fish') { save.bank++; keep(); }
     if (e.type === 'over') finish();
     View.on(e, world);
-    if (mode !== 'title') Sound.play(e.type, e, world.room.theme);
+    if (mode !== 'title') Sound.play(e.type, e, Stages.of(world));
   }
 
   function frame(now) {
@@ -322,7 +348,7 @@
       world.drain().forEach(hear);
     }
     if (mode === 'play') {
-      if (world.phase.kind === 'clear' && world.phase.t > 2.3 && !wipe) wipe = { t: 0, turned: false };
+      if (world.phase.kind === 'clear' && world.phase.t > 3 && !wipe) wipe = { t: 0, turned: false };
       paintHud();
     }
     if (wipe) {
@@ -330,13 +356,19 @@
       View.setIris(Math.min(1, Math.abs(wipe.t / 0.45 - 1)));
       if (wipe.t >= 0.45 && !wipe.turned) {
         wipe.turned = true;
-        if (world.phase.kind === 'clear') { world.nextRoom(); View.enterRoom(); announce(); }
+        if (world.phase.kind === 'clear') {
+          world.nextRoom();
+          save.reached = Math.max(save.reached, world.room.number);
+          keep();
+          View.enterRoom();
+          announce();
+        }
       }
       if (wipe.t >= 0.9) { wipe = null; View.setIris(1); }
     }
     View.render(world, mode === 'paused' ? 0 : dt, { title: mode === 'title' });
     if (opening) drawPrize(dt);
-    Sound.band(world.room.theme, mode === 'paused' ? 0.7 : world.players.some((p) => p.zoom > 0) ? 1.5 : 1);
+    Sound.band(Stages.of(world).music, mode === 'paused' ? 0.7 : world.players.some((p) => p.zoom > 0) ? 1.5 : 1);
   }
 
   const logo = document.querySelector('.logo');

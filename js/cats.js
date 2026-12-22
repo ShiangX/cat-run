@@ -34,8 +34,8 @@ const Cats = (() => {
   const MILK = '#fffaf4';                 // paws, tail tip, muzzle and tummy
   const EAR = '#ff9aa4';
 
-  function rainbow(c) {
-    const g = c.createLinearGradient(60, 40, 390, 480);
+  function rainbow(c, from = [60, 40], to = [390, 480]) {
+    const g = c.createLinearGradient(...from, ...to);
     ['#7dffb0', '#7de9ff', '#8c9bff', '#d98cff', '#ff8fd2', '#ffb27d', '#ffe57d'].forEach((colour, i) => g.addColorStop(i / 6, colour));
     return g;
   }
@@ -350,5 +350,47 @@ const Cats = (() => {
     c.restore();
   }
 
-  return { LIST, byId, draw };
+  // ------------------------------------------------------------------ asleep
+
+  const LOAF = new Path2D('M-262,-70 C-270,-190 -150,-262 20,-256 C190,-250 282,-170 276,-74 C270,-10 200,0 0,0 C-200,0 -256,-8 -262,-70Z');
+
+  /** Curled up in a ball with the tail wrapped around, lying on x,y. All of the cat, not just a head. */
+  function nap(c, id, x, y, { size = 1, t = 0 } = {}) {
+    const who = byId(id);
+    const breath = Math.sin(t * 2.2);
+    c.save();
+    c.translate(x, y);
+    c.scale(K * size, K * size);
+    const bright = who.fur[1] === 'rainbow';
+    const fur = bright ? rainbow(c, [-330, -200], [280, 20]) : who.fur[1];
+
+    c.save();                                                       // the back goes up and down
+    c.scale(1 + breath * 0.008, 1 + breath * 0.03);
+    shape(c, LOAF, fur, () => {
+      line(c, 'M40,-262 Q58,-214 44,-168 M108,-252 Q130,-206 116,-158 M174,-226 Q198,-184 184,-140', who.fur[0], 24);
+      line(c, 'M-40,-240 Q60,-262 150,-226', who.fur[2], 9);
+    });
+    line(c, 'M268,-104 C222,-176 116,-166 98,-70', INK, 10);          // a tucked-in back leg
+    c.restore();
+
+    tube(c, 'M252,-52 C196,2 40,4 -66,-22', 'M-26,-13 L-66,-22', 62, fur);
+    c.save();
+    c.translate(42, -96); c.rotate(0.5);
+    path(c, 'M-10,-10 C18,-38 62,-36 92,-14 C76,10 34,22 -8,10Z', who.scarf[1], RIM);
+    path(c, 'M-8,0 C26,8 48,32 52,58 C22,64 -10,42 -18,8Z', who.scarf[1], RIM);
+    line(c, 'M14,-10 L40,-15 M10,18 L24,36', who.scarf[0], 9);
+    c.restore();
+    for (const px of [-206, -138]) { oval(c, px, -14, 40, 24, MILK, RIM); line(c, `M${px - 9},-2 v-12 M${px + 9},-2 v-12`, INK, 6); }
+
+    c.translate(-112, -30 + breath * 4);                             // chin on paws
+    c.rotate(-0.1 + breath * 0.012);
+    c.scale(0.92, 0.92);
+    c.translate(-MID, -NECK);
+    HEAD.front(c, who, bright ? rainbow(c) : fur);
+    face(c, 'front', 'sleep', who.eyes);
+    if (who.hat) HATS[who.hat](c, 'front', 0);
+    c.restore();
+  }
+
+  return { LIST, byId, draw, nap };
 })();
