@@ -8,9 +8,9 @@
 
   // ------------------------------------------------------------------ what's remembered between visits
 
-  const KEY = 'flush-hour';
+  const KEY = 'cat-run', OLD_KEY = 'flush-hour';      // the game's first name, so nobody loses their cats
   const save = { best: 0, bank: 0, cats: ['biscuit', 'mochi'], picks: ['biscuit', 'mochi'], seats: 1, reached: 1, easy: false, music: true, sfx: true };
-  try { Object.assign(save, JSON.parse(localStorage.getItem(KEY))); } catch { /* first visit, or storage is off */ }
+  try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY))); } catch { /* first visit, or storage is off */ }
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* play on without it */ } };
 
   // ------------------------------------------------------------------ where we are
@@ -371,15 +371,17 @@
     Sound.band(Stages.of(world).music, mode === 'paused' ? 0.7 : world.players.some((p) => p.zoom > 0) ? 1.5 : 1);
   }
 
-  const logo = document.querySelector('.logo');
-  let i = 0;
-  const letters = (word, name) => [...word].map((l) => `<span class="${name}" style="--i:${i++}">${l}</span>`).join('');
-  logo.innerHTML = `${letters('FLUSH', 'flush')}<br>${letters('HOUR', 'hour')}<em>Cross the bathroom. Avoid the toilets.</em>`;
+  // The C and the T wear ears and the N has a tail. Each is part of its letter, so they wiggle together.
+  const ear = (side) => `<svg class="ear ${side}" viewBox="0 0 100 92"><path d="M10,92 C2,50 10,14 28,8 C52,16 82,50 96,92Z" fill="#fff" stroke="${Art.INK}" stroke-width="22" stroke-linejoin="round" paint-order="stroke"/><path d="M27,84 C22,58 26,38 34,31 C48,40 64,60 72,84Z" fill="#ff9aa4"/></svg>`;
+  const tail = `<svg class="tail" viewBox="0 0 150 150"><g fill="none" stroke-linecap="round"><path d="M10,120 C70,142 118,104 108,58 C104,38 112,24 128,22" stroke="${Art.INK}" stroke-width="54"/><path d="M10,120 C70,142 118,104 108,58 C104,38 112,24 128,22" stroke="#ffd43d" stroke-width="28"/><path d="M109,46 C110,32 116,24 128,22" stroke="#fff" stroke-width="28"/></g></svg>`;
+  const letter = (l, i, extra = '') => `<span class="${i < 3 ? 'top-word' : 'low-word'}" style="--i:${i}">${l}${extra}</span>`;
+  document.querySelector('.logo').innerHTML = `${letter('C', 0, ear('left'))}${letter('A', 1)}${letter('T', 2, ear('right'))}<br>${
+    letter('R', 3)}${letter('U', 4)}${letter('N', 5, tail)}<em>Dodge the toilets. Find the basket. Take a nap.</em>`;
 
   Promise.all([Art.load(), document.fonts.load('40px "Titan One"')]).then(() => {
     View.init(canvas);
     home();
-    window.FlushHour = { get world() { return world; }, save };     // for poking at from the console
+    window.CatRun = { get world() { return world; }, save };     // for poking at from the console
     requestAnimationFrame(frame);
   });
 })();

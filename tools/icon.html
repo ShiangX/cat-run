@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cat Run icon</title>
+<!-- Draws the home screen icon with the game's own cat. Right click it and save over art/icon.png. -->
+<base href="../">
+<canvas id="icon" width="512" height="512"></canvas>
+<script src="js/art.js"></script>
+<script src="js/cats.js"></script>
+<script>
+  const c = document.getElementById('icon').getContext('2d');
+  c.fillStyle = '#74dfdb'; c.fillRect(0, 0, 512, 512);
+  c.fillStyle = '#b4f3ef';
+  for (const at of [114, 370]) { c.fillRect(at, 0, 12, 512); c.fillRect(0, at, 512, 12); }
+  for (const [y, long] of [[190, 74], [268, 104], [346, 66]]) { c.lineCap = 'round'; c.strokeStyle = '#fff'; c.lineWidth = 24; c.beginPath(); c.moveTo(26, y); c.lineTo(26 + long, y); c.stroke(); }
+  Cats.draw(c, 'biscuit', 290, 650, { look: 'right', mood: 'joy', size: 4.1, turn: 0.1, t: 0.6 });
+</script>

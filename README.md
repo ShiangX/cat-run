@@ -1,10 +1,10 @@
-# Flush Hour
+# Cat Run
 
-A very silly cat crossing game. Cross the bathroom. Avoid the toilets.
+A very silly cat crossing game. Dodge the toilets. Find the basket. Take a nap.
 
-**Play it: https://shiangx.github.io/flush-hour/**
+**Play it: https://shiangx.github.io/cat-run/**
 
-![A cat about to cross a bathroom full of racing toilets](art/screenshot.png)
+![The Cat Run title screen, with a cat about to cross a bathroom full of racing toilets](art/screenshot.jpg)
 
 No install, no libraries, no build step. You can also open `index.html` straight from the folder.
 
@@ -78,7 +78,9 @@ so no room ships that can't be finished without getting hit.
 The bathroom sprites are cut from `art/source/mockup.png`. The cats you play as, and the other rooms and
 vehicles, are drawn in code to match. To recut the sprites:
 
-    python3 -m venv /tmp/fhvenv && /tmp/fhvenv/bin/pip install pillow numpy scipy
-    /tmp/fhvenv/bin/python tools/build-art.py
+    python3 -m venv /tmp/catvenv && /tmp/catvenv/bin/pip install pillow numpy scipy
+    /tmp/catvenv/bin/python tools/build-art.py
+
+The icon is drawn by the game too. Open `tools/icon.html`, then save the picture over `art/icon.png`.
 
 The font is [Titan One](https://fonts.google.com/specimen/Titan+One), under the SIL Open Font License.

@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Flush Hour</title>
-<meta name="description" content="A very silly cat crossing game. Cross the bathroom. Avoid the toilets.">
+<title>Cat Run</title>
+<meta name="description" content="A very silly cat crossing game. Dodge the toilets. Find the basket. Take a nap.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Flush Hour">
+<meta name="apple-mobile-web-app-title" content="Cat Run">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#2b1228">
 <link rel="icon" href="art/icon.png">
 <link rel="apple-touch-icon" href="art/icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta property="og:title" content="Flush Hour">
-<meta property="og:description" content="Cross the bathroom. Avoid the toilets.">
-<meta property="og:image" content="https://shiangx.github.io/flush-hour/art/screenshot.png">
+<meta property="og:title" content="Cat Run">
+<meta property="og:description" content="Dodge the toilets. Find the basket. Take a nap.">
+<meta property="og:image" content="https://shiangx.github.io/cat-run/art/screenshot.jpg">
 <style>
   @font-face { font-family: "Titan One"; src: url(art/titan-one.woff2) format("woff2"); font-display: block; }
   :root {
@@ -81,10 +81,14 @@
   .screen { position: fixed; inset: 0; padding: calc(18px + var(--top)) calc(18px + var(--right)) calc(18px + var(--bottom)) calc(18px + var(--left)); }
   #title { display: flex; flex-direction: column; align-items: center; justify-content: space-between; pointer-events: none; }
   #title > * { pointer-events: auto; }
-  .logo { margin: 2vh 0 0; text-align: center; font-size: clamp(56px, min(17vw, 20vh), 168px); line-height: .82; pointer-events: none; }
-  .logo span { display: inline-block; -webkit-text-stroke: .2em var(--ink); paint-order: stroke fill; animation: jiggle 2.4s infinite ease-in-out; animation-delay: calc(var(--i) * -.23s); }
-  .logo .flush { color: #fff; } .logo .hour { color: var(--sun); }
-  .logo em { display: block; margin-top: .5em; font: 400 .19em/1.2 "Titan One", system-ui, sans-serif; color: #fff; -webkit-text-stroke: .26em var(--ink); paint-order: stroke fill; }
+  .logo { margin: calc(.28em + .5vh) 0 0; text-align: center; font-size: clamp(72px, min(25vw, 19.5vh), 180px); line-height: .84; pointer-events: none; }
+  .logo span { display: inline-block; position: relative; -webkit-text-stroke: .2em var(--ink); paint-order: stroke fill; animation: jiggle 2.4s infinite ease-in-out; animation-delay: calc(var(--i) * -.23s); }
+  .logo .top-word { color: #fff; } .logo .low-word { color: var(--sun); }
+  .logo svg { position: absolute; z-index: -1; overflow: visible; }
+  .logo .ear { width: .42em; top: -.27em; left: .02em; }
+  .logo .ear.right { left: auto; right: .02em; scale: -1 1; }
+  .logo .tail { width: .62em; left: .5em; top: .06em; }
+  .logo em { display: block; margin-top: .6em; font: 400 max(.155em, 17px)/1.2 "Titan One", system-ui, sans-serif; color: #fff; -webkit-text-stroke: .26em var(--ink); paint-order: stroke fill; }
   @keyframes jiggle { 50% { translate: 0 -.05em; rotate: 3deg; } }
   .menu { display: grid; gap: 12px; justify-items: center; width: 100%; max-width: 800px; }
   .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
@@ -136,12 +140,12 @@
     .hearts img { width: 34px; } #steps { font-size: 50px; } .fish { font-size: 28px; } .fish img { width: 40px; } .round { width: 46px; height: 46px; }
     #meow { width: 96px; height: 96px; font-size: 19px; } .card { padding: 18px; border-radius: 28px; } .chip { font-size: 16px; padding: 9px 14px 10px; }
   }
-  @media (max-height: 560px) { .how { display: none; } .big { font-size: 26px; padding: 9px 36px 11px; } .logo { margin-top: 0; } }
+  @media (max-height: 560px) { .how { display: none; } .big { font-size: 26px; padding: 9px 36px 11px; } .logo { margin-top: .26em; } }
   @media (prefers-reduced-motion: reduce) { .logo span, #meow.ready { animation: none; } }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Flush Hour game"></canvas>
+<canvas id="game" aria-label="Cat Run game"></canvas>
 
 <div id="hud" hidden>
   <div class="left"><div id="seats"></div><div class="num inked" id="steps">0</div></div>
@@ -154,7 +158,7 @@
 </div>
 
 <div class="screen" id="title">
-  <h1 class="logo" aria-label="Flush Hour"></h1>
+  <h1 class="logo" aria-label="Cat Run"></h1>
   <div class="menu">
     <button class="big" id="play">Play</button>
     <div class="row">

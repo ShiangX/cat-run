@@ -1,4 +1,4 @@
-/* The rules of Flush Hour. No drawing, no sound, no page: everything the player sees and
+/* The rules of Cat Run. No drawing, no sound, no page: everything the player sees and
  * hears is made from the state in here plus the events it reports. Runs in Node for the tests.
  *
  * Distances are in tiles. Row 0 is where the cats start, and rows count upward to the basket.

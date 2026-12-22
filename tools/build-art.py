@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Cut every sprite in art/ out of art/source/mockup.png.
 
-    python3 -m venv /tmp/fhvenv && /tmp/fhvenv/bin/pip install pillow numpy scipy
-    /tmp/fhvenv/bin/python tools/build-art.py
+    python3 -m venv /tmp/catvenv && /tmp/catvenv/bin/pip install pillow numpy scipy
+    /tmp/catvenv/bin/python tools/build-art.py
 
 Everything in the picture is drawn with a closed dark outline. So the cut is a flood
 fill: start outside, stop at the outline, keep whatever the flood could not reach.
@@ -138,19 +138,3 @@ sticker('rail', (760, 10, 983, 165), keep=[
 sticker('plant', (0, 80, 195, 308), keep=[
     (2, 80), (172, 80), (172, 150), (192, 185), (192, 215), (180, 247), (150, 250), (150, 308), (2, 308)], tidy=8)
 mirrored('towels', (165, 108, 316, 247), 250)
-
-
-def icon():
-    """The home screen icon: the toilet cat on bathroom tile."""
-    im = Image.new('RGB', (512, 512), '#74dfdb')
-    pen = ImageDraw.Draw(im)
-    for at in (120, 376):
-        pen.line([(at, 0), (at, 512)], fill='#b4f3ef', width=12)
-        pen.line([(0, at), (512, at)], fill='#b4f3ef', width=12)
-    cat = Image.open(ART / 'toilet.png').convert('RGBA')
-    cat = cat.resize((452, round(452 * cat.height / cat.width)), Image.LANCZOS)
-    im.paste(cat, (30, (512 - cat.height) // 2), cat)
-    im.save(ART / 'icon.png', optimize=True)
-
-
-icon()
