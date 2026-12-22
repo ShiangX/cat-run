@@ -45,7 +45,8 @@ Twenty fish buys a mystery box with a new cat inside. There are twelve cats.
 
     index.html      the page, the menus and the styles
     js/world.js     the rules. No drawing and no page, so the tests can run it
-    js/art.js       cats, hats, faces, and everything else drawn in code
+    js/art.js       the sprites, and the vehicles and furniture drawn in code
+    js/cats.js      the twelve cats: back, front and side views, faces and hats
     js/view.js      draws a room, and what each event looks like
     js/sound.js     every sound and the music, made on the spot with no audio files
     js/main.js      keys, fingers, menus, saving, and the clock
@@ -57,7 +58,7 @@ Easy things to change:
 
 - `road()` and `river()` in `world.js` set speeds and gaps. `n` is the room number.
 - `CHUNKS` in `world.js` is the deck that rooms are dealt from, and the first room each hazard shows up in.
-- `CATS` in `art.js` holds names, taglines and hats. A cat's colours are in `tools/build-art.py`.
+- `LIST` in `cats.js` holds each cat's name, tagline, colours and hat. A new cat is one line.
 - `THEMES` and `GROUND` in `view.js` are the four rooms.
 
 ## Tests
@@ -69,8 +70,8 @@ so no room ships that can't be finished without getting hit.
 
 ## The art
 
-The bathroom sprites are cut from `art/source/mockup.png`. The other rooms, vehicles, hats and expressions
-are drawn in code to match. To recut the sprites or add a cat colour:
+The bathroom sprites are cut from `art/source/mockup.png`. The cats you play as, and the other rooms and
+vehicles, are drawn in code to match. To recut the sprites:
 
     python3 -m venv /tmp/fhvenv && /tmp/fhvenv/bin/pip install pillow numpy scipy
     /tmp/fhvenv/bin/python tools/build-art.py

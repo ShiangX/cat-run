@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cut every sprite in art/ out of art/source/mockup.png, and recolour the hero into each cat.
+"""Cut every sprite in art/ out of art/source/mockup.png.
 
     python3 -m venv /tmp/fhvenv && /tmp/fhvenv/bin/pip install pillow numpy scipy
     /tmp/fhvenv/bin/python tools/build-art.py
@@ -60,13 +60,11 @@ def finish(rgb, mask):
     return np.dstack([np.where(core[..., None], rgb, clean), alpha * 255])
 
 
-def save(rgba, name, trim=True):
+def save(rgba, name):
     im = Image.fromarray(np.clip(rgba, 0, 255).astype(np.uint8), 'RGBA')
-    if trim:
-        im = im.crop(im.getchannel('A').getbbox())
+    im = im.crop(im.getchannel('A').getbbox())
     path = ART / f'{name}.png'
-    if 'disco' not in name:     # a rainbow turns to stripes in 256 colours
-        im = im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    im = im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
     im.save(path, optimize=True)
     print(f'{name:22} {im.width}x{im.height}  {path.stat().st_size // 1024} KB')
 
@@ -96,87 +94,6 @@ def mirrored(name, box, middle):
     rgb = grab(box)
     half = finish(rgb, largest(~outside(rgb)))[:, (middle - box[0]) * UP:]
     save(np.concatenate([half[:, ::-1], half], axis=1), name)
-
-
-# ---------------------------------------------------------------- the hero, and every recolour
-
-def ramp(luma, stops):
-    at = [s[0] for s in stops]
-    return np.dstack([np.interp(luma, at, [s[1][c] for s in stops]) for c in range(3)])
-
-
-def rgb_of(h):
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-
-
-# fur: stripe, base, shine.  scarf: shadow, base, shine.  paws: what the white bits become.
-CATS = {
-    'biscuit':      None,
-    'mochi':        dict(fur='6f7787 a3abb9 c9d0da', scarf='1f6fc4 3f97ee 84c0ff'),
-    'midnight':     dict(fur='27252f 45424f 67637a', scarf='d99a00 ffc62e ffe07a'),
-    'marshmallow':  dict(fur='e3d5cf fff6ee ffffff', scarf='e0578f ff86b4 ffb6d2'),
-    'bubbles':      dict(fur='3f8fd6 74bdf5 a9dafc', scarf='e07f00 ffa726 ffcc80'),
-    'toast':        dict(fur='b98045 e2b278 f3cfa0', scarf='2e9d57 4cc777 8fe3aa'),
-    'soggy':        dict(fur='5f3f2c 8d6243 ad8160', scarf='1d8f8a 35c0b9 82e2dc'),
-    'toots':        dict(fur='9a78d6 c3a5f3 dfcbff', scarf='d99a00 ffc62e ffe07a'),
-    'meatball':     dict(fur='d9a86a fbdcae fff0d6', scarf='c62f2f ee4b45 ff8f86'),
-    'fluffington':  dict(fur='3f4a63 63708f 8d9aba', scarf='7c2352 b0387a dc72a8'),
-    'sprinkles':    dict(fur='f06aa7 ff9fcb ffcbe3', scarf='6a4bd0 9374f5 c0aaff'),
-    'disco':        'rainbow',
-}
-
-
-def recolour(rgb, recipe):
-    if recipe is None:
-        return rgb
-    luma = rgb @ LUMA
-    hsv = np.asarray(Image.fromarray(rgb.clip(0, 255).astype(np.uint8)).convert('HSV')).astype(float)
-    hue, sat = hsv[..., 0] * 360 / 255, hsv[..., 1] / 255
-    fur = ((hue > 14) & (hue < 60)) * np.clip((sat - 0.18) / 0.4, 0, 1)
-    scarf = ((hue <= 14) | (hue > 340)) * np.clip((sat - 0.35) / 0.25, 0, 1) * (luma > 38)
-    if recipe == 'rainbow':
-        h, w = luma.shape
-        y, x = np.mgrid[:h, :w]
-        spin = ((x * 0.9 + y * 0.6) / (w * 1.05) * 255) % 255
-        flat = np.dstack([spin, np.full((h, w), 135), np.full((h, w), 255)]).astype(np.uint8)
-        bow = np.asarray(Image.fromarray(flat, 'HSV').convert('RGB')).astype(float)
-        shade = np.interp(luma, [28, 135, 176, 215], [0.12, 0.8, 1.0, 1.08])[..., None]
-        furred = (bow * shade).clip(0, 255)
-        cloth = rgb @ LUMA
-        scarfed = ramp(cloth, [(28, (43, 18, 40)), (70, rgb_of('3b3550')), (110, rgb_of('5a5275')), (160, rgb_of('8d86ad'))])
-    else:
-        dark = (43, 18, 40)
-        a, b, c = (rgb_of(h) for h in recipe['fur'].split())
-        furred = ramp(luma, [(28, dark), (128, a), (140, a), (172, b), (180, b), (212, c), (245, (255, 255, 255))])
-        a, b, c = (rgb_of(h) for h in recipe['scarf'].split())
-        scarfed = ramp(luma, [(28, dark), (60, a), (100, b), (112, b), (165, c)])
-    out = rgb * (1 - fur[..., None]) + furred * fur[..., None]
-    return out * (1 - scarf[..., None]) + scarfed * scarf[..., None]
-
-
-def hero():
-    box = (372, 1212, 600, 1488)
-    rgb = grab(box)
-    whole = largest(~outside(rgb))
-    # the head comes off as its own piece so it can bob, tilt and wear hats
-    inside = rgb @ LUMA > DARK
-    seed = np.zeros(inside.shape, bool)
-    seed[(1300 - box[1]) * UP, (490 - box[0]) * UP] = True
-    skull = ndimage.binary_fill_holes(ndimage.binary_propagation(seed, mask=inside))
-    head = whole & (ndimage.distance_transform_edt(~skull) <= 7.6 * UP)
-    # a dark patch under the chin, so a bobbing head never shows a gap at the neck
-    y, x = np.mgrid[:rgb.shape[0], :rgb.shape[1]] / UP + np.array([box[1], box[0]])[:, None, None]
-    neck = head & (y > 1344) & (((x > 452) & (x < 534)) | (~skull & (x > 420) & (x < 545)))
-    body = largest((whole & ~head) | neck)
-    ys, xs = np.nonzero(whole)
-    crop = np.s_[ys.min() - 2:ys.max() + 3, xs.min() - 2:xs.max() + 3]
-    for cat, recipe in CATS.items():
-        paint = recolour(rgb, recipe)
-        rim = ndimage.gaussian_filter((head & ~skull).astype(float), 0.8)[..., None]
-        ink = np.array([43., 18., 40.])
-        # both halves keep the full frame, so the game can lay one straight over the other
-        save(finish(paint * (1 - rim) + ink * rim, head)[crop], f'cats/{cat}-head', trim=False)
-        save(finish(np.where(neck[..., None], ink, paint), body)[crop], f'cats/{cat}-body', trim=False)
 
 
 # ---------------------------------------------------------------- everything else
@@ -209,7 +126,6 @@ def drivers():
 sticker('toilet', (85, 272, 345, 528), keep=[
     (85, 272), (292, 272), (300, 305), (345, 325), (345, 528), (85, 528)])
 drivers()
-hero()
 by_colour('duck', (62, 552, 176, 650), lambda r, g, b: (r > 200) & (b < 120))
 sticker('fish', (462, 247, 568, 318))
 sticker('mat', (387, 322, 638, 432))

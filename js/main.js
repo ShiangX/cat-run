@@ -135,7 +135,7 @@
   // ------------------------------------------------------------------ the cat closet
 
   let seat = 0;                  // whose cat is being picked
-  const locked = () => Art.CATS.filter((c) => !save.cats.includes(c.id));
+  const locked = () => Cats.LIST.filter((c) => !save.cats.includes(c.id));
   const canOpen = () => save.bank >= BOX_PRICE && locked().length > 0;
 
   function openCloset() {
@@ -148,7 +148,7 @@
     $('bank').textContent = save.bank;
     $('whose').hidden = save.seats === 1;
     [0, 1].forEach((n) => $(`seat${n}`).setAttribute('aria-pressed', seat === n));
-    $('cats').replaceChildren(...Art.CATS.map((cat) => {
+    $('cats').replaceChildren(...Cats.LIST.map((cat) => {
       const have = save.cats.includes(cat.id);
       const b = document.createElement('button');
       b.className = `cat ${have ? '' : 'shy'} ${save.picks[seat] === cat.id ? 'mine' : ''}`;
@@ -156,11 +156,11 @@
         save.picks.slice(0, save.seats).map((id, n) => (id === cat.id && save.seats > 1 ? `<span class="on ${n ? 'two' : 'one'}">${n + 1}</span>` : '')).join('')}`;
       const c = b.firstChild.getContext('2d');
       c.scale(1.14, 1.14);
-      Art.cat(c, cat.id, 97, 184, { look: 'down', mood: have ? 'happy' : 'blink', t: 0.1 });
+      Cats.draw(c, cat.id, 97, 184, { look: 'down', mood: have ? 'happy' : 'blink', t: 0.1 });
       b.onclick = () => { if (have) choose(cat); else { Sound.play('bump'); paintCloset('Somebody shy. They might be in a mystery box.'); } };
       return b;
     }));
-    const mine = Art.catById(save.picks[seat]);
+    const mine = Cats.byId(save.picks[seat]);
     $('tagline').textContent = say || `${mine.name}: ${mine.line}`;
     const o = $('openBox');
     o.disabled = !canOpen();
@@ -223,7 +223,7 @@
     for (let i = 0; i < 12; i++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(0, 0); c.lineTo(-44, -330 * pop); c.lineTo(44, -330 * pop); c.fillStyle = i % 2 ? '#ffe98a' : '#fff1b8'; c.fill(); }
     c.restore();
     c.scale(3, 3);
-    Art.cat(c, o.cat.id, 0, 78 - Math.abs(Math.sin(t * 5)) * 12, { look: 'down', mood: Math.sin(t * 2.5) > 0 ? 'joy' : 'happy', sx: pop, sy: pop, tilt: Math.sin(t * 5) * 0.08, t });
+    Cats.draw(c, o.cat.id, 0, 78 - Math.abs(Math.sin(t * 5)) * 12, { look: 'down', mood: Math.sin(t * 2.5) > 0 ? 'joy' : 'happy', sx: pop, sy: pop, tilt: Math.sin(t * 5) * 0.08, t });
   }
 
   // ------------------------------------------------------------------ keys and fingers

@@ -117,7 +117,7 @@
   #closet .card { max-width: 780px; }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
   .top h2 { font-size: 32px; margin: 0; }
-  .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin: 12px 0 16px; }
+  .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(104px, 28%), 1fr)); gap: 10px; margin: 12px 0 16px; }
   .cat { background: #fff; border-radius: 20px; padding: 6px 4px 9px; position: relative; font-family: inherit; }
   .cat canvas { width: 100%; aspect-ratio: 1; }
   .cat .name { display: block; font-size: 14px; line-height: 1.1; min-height: 2.2em; display: grid; place-items: center; }
@@ -211,6 +211,7 @@
 
 <script src="js/world.js"></script>
 <script src="js/art.js"></script>
+<script src="js/cats.js"></script>
 <script src="js/view.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/main.js"></script>

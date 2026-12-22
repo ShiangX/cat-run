@@ -399,7 +399,7 @@ const View = (() => {
     if (s.kind === 'nap') {
       const breath = Math.sin(clock * 2.4);
       const settle = Math.min(1, world.phase.t * 3);
-      Art.cat(ctx, id, x - 6, ground - 34 - (1 - settle) * 60, { parts: 'head', mood: 'sleep', tilt: 0.2 + breath * 0.02, bob: breath * 5, t: clock });
+      Cats.draw(ctx, id, x - 6, ground - 34 - (1 - settle) * 60, { parts: 'head', mood: 'sleep', tilt: 0.2 + breath * 0.02, bob: breath * 5, t: clock });
       return;
     }
     if (s.kind === 'oops') return drawOops(world, p, s, x, ground, id, theme);
@@ -414,12 +414,16 @@ const View = (() => {
     if (p.meow > 0) mood = 'meow';
 
     let look = p.face, sx = 1, sy = 1, turn = 0, tilt = 0, bob = Math.sin(clock * 3.2 + p.seat) * 2.5;
-    let lift = at.lift * 100;
+    let lift = at.lift * 100, stride = 0;
     if (s.kind === 'hop') {
       const stretch = Math.sin(Math.PI * at.k);
       if (s.high > 1) {
         mood = 'shock'; look = 'down'; turn = at.k * Math.PI * 4;
-      } else { sy = 0.9 + stretch * 0.22; sx = 1.08 - stretch * 0.16; }
+      } else {
+        sy = 0.9 + stretch * 0.22; sx = 1.08 - stretch * 0.16;
+        stride = stretch * (p.hops % 2 ? 1 : -1);        // left foot, right foot
+        if (look === 'up' || look === 'down') turn = stride * 0.09;
+      }
       tilt = 0; bob = -stretch * 8;
     } else if (s.kind === 'bubble') {
       look = 'down'; mood = 'joy'; turn = Math.sin(clock * 5) * 0.2;
@@ -439,8 +443,8 @@ const View = (() => {
 
     if (!p.ride) shadow(x, ground + 2, 36, Math.max(0.45, 1 - at.lift * 0.2));
     const ghost = p.guard > 0 && p.zoom <= 0 && Math.floor(clock * 14) % 2 ? 0.45 : 1;
-    Art.cat(ctx, id, x, ground - lift, {
-      look, mood, flip: p.hops % 2 === 1, sx, sy, turn, tilt, bob, boxed: p.box, t: clock, alpha: ghost,
+    Cats.draw(ctx, id, x, ground - lift, {
+      look, mood, stride, sx, sy, turn, tilt, bob, boxed: p.box, t: clock, alpha: ghost,
     });
 
     if (p.soggy > 0 && Math.random() < 0.3) {
@@ -488,21 +492,21 @@ const View = (() => {
     if (s.how === 'bonk') {
       if (s.gag === 0) { glass = { p, s, x, ground, id }; return; }
       const k = s.t / 1.2;                              // spin off over the rooftops
-      if (k < 1) Art.cat(ctx, id, x + k * 260 * (p.seat ? -1 : 1), ground - 40 - Math.sin(k * 2.2) * 720, { look: 'down', mood: 'dizzy', turn: s.t * 15, size: 1 + k * 0.5, t: clock });
+      if (k < 1) Cats.draw(ctx, id, x + k * 260 * (p.seat ? -1 : 1), ground - 40 - Math.sin(k * 2.2) * 720, { look: 'down', mood: 'dizzy', turn: s.t * 15, size: 1 + k * 0.5, t: clock });
       return;
     }
     if (world.room.theme === 'livingroom') {            // the lava launches you
       const k = s.t / 1.35;
       const y = ground - Math.sin(Math.min(1, k) * Math.PI) * 430;
       if (Math.random() < 0.7) burst(x, y, 1, () => ({ ...spray(60), colour: pick(['#ff9a34', 'rgba(70,50,60,.6)', '#ffe14d']), r: 13, life: 0.6, g: -100 }));
-      Art.cat(ctx, id, x, y, { look: 'down', mood: 'shock', turn: Math.sin(s.t * 26) * 0.16, t: clock });
+      Cats.draw(ctx, id, x, y, { look: 'down', mood: 'shock', turn: Math.sin(s.t * 26) * 0.16, t: clock });
       return;
     }
     if (s.t < 0.25) return;                             // gone under, then a very unhappy head comes up
     const rise = Math.min(1, (s.t - 0.25) * 6) - Math.max(0, s.t - 1.15) * 5;
     ctx.save();
     ctx.beginPath(); ctx.rect(x - 200, ground - 400, 400, 402); ctx.clip();
-    Art.cat(ctx, id, x, ground + 88 - rise * 34 + Math.sin(clock * 7) * 3, { parts: 'head', look: 'down', mood: 'grump', t: clock });
+    Cats.draw(ctx, id, x, ground + 88 - rise * 34 + Math.sin(clock * 7) * 3, { parts: 'head', look: 'down', mood: 'grump', t: clock });
     ctx.restore();
     oval(ctx, x, ground + 2, 62, 11, theme.wet); oval(ctx, x, ground, 44, 6, 'rgba(255,255,255,.65)');
   }
@@ -521,7 +525,7 @@ const View = (() => {
     }
     ctx.save();
     ctx.scale(1, 1);
-    Art.cat(ctx, id, cx, y, { look: 'down', mood: 'dizzy', size: 0.4 + (big - 0.4) * fly, turn: (1 - fly) * 9 + Math.sin(s.t * 9) * 0.05, sx: 1.06 * flat, sy: 0.94 / flat, t: clock });
+    Cats.draw(ctx, id, cx, y, { look: 'down', mood: 'dizzy', size: 0.4 + (big - 0.4) * fly, turn: (1 - fly) * 9 + Math.sin(s.t * 9) * 0.05, sx: 1.06 * flat, sy: 0.94 / flat, t: clock });
     ctx.restore();
     glass = null;
   }
@@ -555,7 +559,7 @@ const View = (() => {
     ctx.fillStyle = c; ctx.fillRect(from, y - 14, to - from, 14);
     line(ctx, `M${from},${y - 14} H${to}`, 'rgba(43,18,40,.35)', 4);
     if (world.room.theme === 'bathroom') { for (const x of [120, 690, -480, 1300]) Art.draw(ctx, 'rail', x, y - 120); } else {
-      [[110, 7], [690, 10], [-420, 4], [1240, 8]].forEach(([x, i]) => portrait(x, y - 132, Art.CATS[(i + world.room.number) % Art.CATS.length].id));
+      [[110, 7], [690, 10], [-420, 4], [1240, 8]].forEach(([x, i]) => portrait(x, y - 132, Cats.LIST[(i + world.room.number) % Cats.LIST.length].id));
     }
   }
 
@@ -563,7 +567,7 @@ const View = (() => {
     box(ctx, x - 70, y - 72, 140, 150, 10, '#e0a04c', 8);
     box(ctx, x - 54, y - 56, 108, 118, 4, '#fff3dc', 6);
     ctx.save(); ctx.beginPath(); ctx.rect(x - 51, y - 53, 102, 112); ctx.clip();
-    Art.cat(ctx, id, x, y + 82, { look: 'down', mood: 'grump', size: 0.78 });
+    Cats.draw(ctx, id, x, y + 82, { look: 'down', mood: 'grump', size: 0.78 });
     ctx.restore();
   }
 
