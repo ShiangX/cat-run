@@ -26,10 +26,10 @@
   const show = (...open) => { for (const s of screens) $(s).hidden = !open.includes(s); };
 
   function fresh() {
-    world = new Rules.World({ seats: save.seats, easy: save.easy, room: from });
-    View.setCats(save.picks);
+    world = new Rules.World({ cats: save.picks.slice(0, save.seats), easy: save.easy, room: from });
     View.enterRoom();
     paintSeats();
+    paintSupers();
     paintHud();
   }
 
@@ -106,25 +106,47 @@
     }${'<img src="art/heart.png" alt="">'.repeat(Rules.HEARTS)}</div>`).join('');
   }
 
+  const touchy = matchMedia('(pointer: coarse)').matches;
+
+  /** A button per cat. With two playing, each sits on its own player's side of the screen. */
+  function paintSupers() {
+    const pair = world.players.length > 1;
+    $('supers').replaceChildren(...world.players.map((p) => {
+      const b = document.createElement('button');
+      b.className = `super ${pair && p.seat === 0 ? 'on-left' : 'on-right'}`;
+      b.style.position = 'absolute';
+      b.innerHTML = `<canvas width="200" height="200"></canvas><span class="inked num"></span><i></i>`;
+      b.setAttribute('aria-label', `${Cats.byId(p.cat).name}: meow`);
+      const c = b.firstChild.getContext('2d');
+      Cats.draw(c, p.cat, 100, 232, { parts: 'head', look: 'down', size: 1.62 });
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); Sound.wake(); if (mode === 'play') world.meow(p.seat); });
+      return b;
+    }));
+    shown = '';
+  }
+
   let shown = '';
   function paintHud() {
-    const now = `${world.steps}|${save.bank}|${world.meter}|${world.players.map((p) => p.hearts)}`;
+    const now = `${world.steps}|${save.bank}|${world.players.map((p) => `${p.hearts},${p.meter.toFixed(1)}`)}`;
     if (now === shown) return;
     shown = now;
     $('steps').textContent = world.steps;
     $('fish').textContent = save.bank;
-    world.players.forEach((p, i) => [...$('seats').children[i].querySelectorAll('img')].forEach((h, n) => h.classList.toggle('gone', n >= p.hearts)));
-    const m = $('meow'), ready = world.meter >= Rules.METER;
-    m.style.setProperty('--full', world.meter / Rules.METER);
-    m.classList.toggle('ready', ready);
-    m.innerHTML = ready ? 'MEGA<br>MEOW!' : `MEOW<small>${world.meter} / ${Rules.METER} fish</small>`;
+    world.players.forEach((p, i) => {
+      [...$('seats').children[i].querySelectorAll('img')].forEach((h, n) => h.classList.toggle('gone', n >= p.hearts));
+      const b = $('supers').children[i], { need } = p.perk, ready = p.meter >= need;
+      const button = world.players.length === 1 || p.seat === 1 ? 'Space' : 'Enter';
+      b.style.setProperty('--full', p.meter / need);
+      b.classList.toggle('ready', ready);
+      b.children[1].textContent = ready ? `${Cats.byId(p.cat).power}!` : '';
+      b.children[2].textContent = ready && !touchy ? button : `${Math.floor(p.meter)} / ${need} fish`;
+    });
   }
 
-  const touchy = matchMedia('(pointer: coarse)').matches;
   function paintTitle() {
     paintToggles();
     $('how').textContent = save.seats === 1
-      ? (touchy ? 'Tap to hop. Swipe to go sideways or back.' : 'Arrow keys to hop. Space to meow.')
+      ? `${touchy ? 'Tap to hop. Swipe to go sideways or back.' : 'Arrow keys to hop. Space to meow.'} Eat fish to charge ${Cats.byId(save.picks[0]).power}!`
       : (touchy ? 'Player 1 taps the left half. Player 2 taps the right half.' : 'Player 1: arrow keys, Enter to meow. Player 2: W A S D, Space to meow.');
   }
   function paintToggles() {
@@ -172,20 +194,25 @@
     $('bank').textContent = save.bank;
     $('whose').hidden = save.seats === 1;
     [0, 1].forEach((n) => $(`seat${n}`).setAttribute('aria-pressed', seat === n));
+    const mine = Cats.byId(save.picks[seat]);
+    $('starName').textContent = mine.name;
+    $('starLine').textContent = mine.line;
+    $('starPower').textContent = `${mine.power}.`;
+    $('starDoes').textContent = `${mine.does} (${Powers.CATS[mine.id].need} fish)`;
+    $('starQuirk').textContent = mine.quirk;
     $('cats').replaceChildren(...Cats.LIST.map((cat) => {
       const have = save.cats.includes(cat.id);
       const b = document.createElement('button');
-      b.className = `cat ${have ? '' : 'shy'} ${save.picks[seat] === cat.id ? 'mine' : ''}`;
+      b.className = `cat ${have ? '' : 'shy'} ${mine.id === cat.id ? 'mine' : ''}`;
       b.innerHTML = `<canvas width="220" height="220"></canvas><span class="name">${have ? cat.name : '???'}</span>${
         save.picks.slice(0, save.seats).map((id, n) => (id === cat.id && save.seats > 1 ? `<span class="on ${n ? 'two' : 'one'}">${n + 1}</span>` : '')).join('')}`;
       const c = b.firstChild.getContext('2d');
       c.scale(1.14, 1.14);
       Cats.draw(c, cat.id, 97, 184, { look: 'down', mood: have ? 'happy' : 'blink', t: 0.1 });
-      b.onclick = () => { if (have) choose(cat); else { Sound.play('bump'); paintCloset('Somebody shy. They might be in a mystery box.'); } };
+      b.onclick = () => { if (have) choose(cat); else { Sound.play('bump'); paintCloset(`Somebody shy. All we know is they can do something called "${cat.power}".`); } };
       return b;
     }));
-    const mine = Cats.byId(save.picks[seat]);
-    $('tagline').textContent = say || `${mine.name}: ${mine.line}`;
+    $('tagline').textContent = say || (locked().length ? `${locked().length} more cats are hiding in mystery boxes.` : 'Every single cat is here.');
     const o = $('openBox');
     o.disabled = !canOpen();
     o.style.background = canOpen() ? '' : '#e8dfe9';
@@ -197,9 +224,42 @@
     if (save.picks[other] === cat.id) save.picks[other] = save.picks[seat];      // no twins: taking theirs swaps
     save.picks[seat] = cat.id;
     keep();
-    View.setCats(save.picks);
-    Sound.play('meow');
+    star.t = 0;
+    Sound.play('meow', { p: { cat: cat.id } });
     paintCloset();
+  }
+
+  // The picked cat acts out its super, over and over. `k` runs 0 to 1 through the act.
+  const star = { t: 0 };
+  const swell = (k) => Math.sin(Math.PI * k);
+  const ACTS = {
+    blast: (c, k) => { for (let i = 0; i < 3; i++) { const r = ((k * 1.6 + i / 3) % 1) * 130; c.globalAlpha = 1 - r / 130; c.beginPath(); c.arc(0, -70, r, 0, 7); c.lineWidth = 12; c.strokeStyle = i % 2 ? '#fff' : '#ffd43d'; c.stroke(); } c.globalAlpha = 1; return { mood: 'meow' }; },
+    fly: (c, k) => ({ y: -34 * swell(k) - Math.sin(k * 40) * 3 * swell(k), mood: 'joy', fast: 3 }),
+    giant: (c, k) => ({ size: 1 + 0.42 * Math.min(1, swell(k) * 1.6), mood: 'joy' }),
+    poof: (c, k) => { const gone = k > 0.3 && k < 0.62; if (gone) Art.draw(c, 'log', -38, 0); if (Math.abs(k - 0.3) < 0.1 || Math.abs(k - 0.62) < 0.1) for (let i = 0; i < 7; i++) Art.oval(c, (k < 0.45 ? -38 : 38) + Math.cos(i * 0.9) * 34, -56 + Math.sin(i * 0.9) * 42, 24, 24, 'rgba(90,84,120,.7)'); return { x: k < 0.45 ? -38 : 38, hide: gone, mood: 'happy' }; },
+    wrap: (c, k) => ({ mood: 'joy', after: () => { c.beginPath(); c.arc(0, -72, 88 * Math.min(1, swell(k) * 2), 0, 7); c.fillStyle = 'rgba(200,240,255,.4)'; c.fill(); c.lineWidth = 6; c.strokeStyle = '#fff'; c.stroke(); } }),
+    slow: (c, k) => { c.save(); c.translate(0, -84); c.globalAlpha = 0.45 * swell(k); c.lineWidth = 9; c.strokeStyle = '#7a4a1c'; c.beginPath(); c.arc(0, 0, 92, 0, 7); c.moveTo(0, 0); c.lineTo(Math.cos(k * 3) * 60, Math.sin(k * 3) * 60); c.moveTo(0, 0); c.lineTo(24, -34); c.stroke(); c.restore(); return { mood: 'blink', tilt: Math.sin(k * 6) * 0.1 }; },
+    plank: (c, k) => { const long = 190 * Math.min(1, k * 3); Art.box(c, -34, 12 - long, 68, long + 20, 0, '#d9a066', 6); return { look: 'up', y: -110 * Math.max(0, k - 0.35) * 1.3, size: 1 - Math.max(0, k - 0.35) * 0.5 }; },
+    toot: (c, k) => { for (let i = 0; i < 9; i++) { const a = (k * 2.4 + i / 9) % 1; Art.oval(c, Math.sin(i * 7) * 34 * a, 6 + a * 34, 12 + a * 18, 10 + a * 14, `rgba(150,220,90,${0.8 - a * 0.8})`); } return { y: -46 * swell(k), mood: 'joy', turn: Math.sin(k * 90) * 0.05 }; },
+    feast: (c, k) => { for (let i = 0; i < 3; i++) { const a = (k * 1.5 + i / 3) % 1; Art.draw(c, 'fish', (i - 1) * 70 * (1 - a), -150 + a * 84, { sx: 1 - a * 0.6, sy: 1 - a * 0.6, turn: a * 3 }); } return { mood: Math.sin(k * 40) > 0 ? 'joy' : 'happy' }; },
+    swipe: (c, k) => ({ x: -42, look: 'right', stride: swell(k), after: () => { const a = Math.max(0, k - 0.35) * 2; Art.draw(c, 'cup', 52 + a * 90, 6 + a * a * 120 - Math.min(a, 0.4) * 60, { turn: a * 5 }); } }),
+    gallop: (c, k) => { ['#ff5a6e', '#ff9f3d', '#ffe14d', '#6bdc6f', '#49b6ff', '#b98cf5'].forEach((f, i) => { c.fillStyle = f; c.fillRect(-130, -112 + i * 13, 130, 13); }); return { look: 'right', stride: Math.sin(k * 50), y: -Math.abs(Math.sin(k * 25)) * 14, mood: 'joy' }; },
+    dance: (c, k) => { const s = k * 26; ['#ff5a96', '#49e0ff', '#ffe14d'].forEach((f, i) => { c.globalAlpha = 0.4; c.fillStyle = f; c.beginPath(); c.moveTo((i - 1) * 70, -190); const at = Math.sin(s / 3 + i * 2) * 60; c.lineTo(at - 34, 20); c.lineTo(at + 34, 20); c.fill(); c.globalAlpha = 1; }); return { look: ['left', 'down', 'right', 'down'][Math.floor(s / Math.PI) % 4], y: -Math.abs(Math.sin(s)) * 14, turn: Math.sin(s) * 0.15, stride: Math.sin(s), mood: 'joy' }; },
+  };
+  function drawStar(dt) {
+    star.t += dt;
+    const cat = Cats.byId(save.picks[seat]), k = (star.t % 3.4) / 2.4;
+    const c = $('starCat').getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = cat.scarf[2]; c.fillRect(0, 0, 420, 420);
+    c.globalAlpha = 0.35; c.fillStyle = '#fff';
+    for (let i = 0; i < 9; i++) c.fillRect(((i * 90 + star.t * 26) % 540) - 90, 0, 44, 420);
+    c.globalAlpha = 1;
+    c.translate(210, 356); c.scale(1.72, 1.72);
+    Art.oval(c, 0, 4, 48, 11, 'rgba(43,18,40,.16)');
+    const { x = 0, y = 0, hide, after, fast = 1, ...pose } = k < 1 ? ACTS[Powers.CATS[cat.id].super](c, k) : { mood: 'happy' };
+    if (!hide) Cats.draw(c, cat.id, x, y, { look: 'down', t: star.t * fast, ...pose });
+    if (after) after();
   }
 
   let opening = null;            // { cat, t, burst }
@@ -211,10 +271,10 @@
     save.cats.push(cat.id);
     save.picks[seat] = cat.id;
     keep();
-    View.setCats(save.picks);
     opening = { cat, t: 0, burst: false, knocks: 0 };
     $('prizeName').textContent = 'What is in there?';
     $('prizeLine').textContent = 'It is purring.';
+    $('prizePower').textContent = '';
     $('prizeOk').hidden = true;
     show('prize');
   }
@@ -239,6 +299,7 @@
       Sound.play('prize');
       $('prizeName').textContent = o.cat.name;
       $('prizeLine').textContent = o.cat.line;
+      $('prizePower').textContent = `${o.cat.power}: ${o.cat.does}`;
       $('prizeOk').hidden = false;
     }
     const t = o.t - 1.9, pop = Math.min(1, t * 4);
@@ -326,13 +387,15 @@
   flip('kitten', 'easy', home);
   flip('music', 'music'); flip('pMusic', 'music');
   flip('sfx', 'sfx'); flip('pSfx', 'sfx');
-  $('meow').addEventListener('pointerdown', (e) => { e.preventDefault(); Sound.wake(); if (mode === 'play') world.meow(0); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
   // ------------------------------------------------------------------ the clock
 
+  let hold = 0;                  // the world waits while a super's banner goes by
+
   function hear(e) {
-    if (e.type === 'fish') { save.bank++; keep(); }
+    if (e.type === 'fish') { save.bank += e.worth; keep(); }
+    if (e.type === 'super') hold = View.BANNER;
     if (e.type === 'over') finish();
     View.on(e, world);
     if (mode !== 'title') Sound.play(e.type, e, Stages.of(world));
@@ -342,7 +405,8 @@
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000 || 0);
     last = now;
-    if (mode !== 'paused') {
+    if (hold > 0) hold -= dt;
+    else if (mode !== 'paused') {
       owed += dt;
       while (owed >= TICK) { world.step(TICK); owed -= TICK; }
       world.drain().forEach(hear);
@@ -368,7 +432,8 @@
     }
     View.render(world, mode === 'paused' ? 0 : dt, { title: mode === 'title' });
     if (opening) drawPrize(dt);
-    Sound.band(Stages.of(world).music, mode === 'paused' ? 0.7 : world.players.some((p) => p.zoom > 0) ? 1.5 : 1);
+    if (!$('closet').hidden) drawStar(dt);
+    Sound.band(Stages.of(world).music, mode === 'paused' ? 0.7 : world.slow > 0 ? 0.55 : world.dance > 0 ? 1.12 : world.players.some((p) => p.fx.zoom || p.fx.gallop) ? 1.5 : 1, world.dance > 0);
   }
 
   // The C and the T wear ears and the N has a tail. Each is part of its letter, so they wiggle together.

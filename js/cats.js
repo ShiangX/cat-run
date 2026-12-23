@@ -9,19 +9,46 @@ const Cats = (() => {
   const { INK, pen, path, line, oval, box, starPath, paw } = Art;
 
   // fur: stripe, base, shine.  scarf: shadow, base, shine.  eyes: for fur too dark for black ones.
+  // power, does, quirk: what the closet says. What they really do is in powers.js.
+  // says: things that come out when you press meow.  voice: [pitch, seconds].
+  // build: [wide, tall].  hop: how high, how much squash, and how far it leans, against a normal cat's 1.
   const LIST = [
-    { id: 'biscuit', name: 'Biscuit', line: 'Brave. Hungry. Mostly hungry.', fur: ['#e27300', '#ffa31c', '#ffc65c'], scarf: ['#b81e2c', '#fb3338', '#ff7a6e'] },
-    { id: 'mochi', name: 'Mochi', line: 'Can technically fly.', hat: 'beanie', fur: ['#6f7787', '#a3abb9', '#c9d0da'], scarf: ['#1f6fc4', '#3f97ee', '#84c0ff'] },
-    { id: 'marshmallow', name: 'Marshmallow', line: 'Has never once been dirty.', hat: 'bow', fur: ['#e3d5cf', '#fff6ee', '#ffffff'], scarf: ['#e0578f', '#ff86b4', '#ffb6d2'] },
-    { id: 'midnight', name: 'Ninja Midnight', line: 'You did not see this cat.', hat: 'ninja', eyes: '#ffd84a', fur: ['#27252f', '#45424f', '#67637a'], scarf: ['#d99a00', '#ffc62e', '#ffe07a'] },
-    { id: 'bubbles', name: 'Bubbles', line: 'The only cat who likes baths.', hat: 'cap', fur: ['#3f8fd6', '#74bdf5', '#a9dafc'], scarf: ['#e07f00', '#ffa726', '#ffcc80'] },
-    { id: 'toast', name: 'Professor Toast', line: 'Stuck. Refuses help.', hat: 'bread', fur: ['#b98045', '#e2b278', '#f3cfa0'], scarf: ['#2e9d57', '#4cc777', '#8fe3aa'] },
-    { id: 'soggy', name: 'Captain Soggy', line: 'Terrified of water.', hat: 'pirate', eyes: '#9ff0ea', fur: ['#5f3f2c', '#8d6243', '#ad8160'], scarf: ['#1d8f8a', '#35c0b9', '#82e2dc'] },
-    { id: 'toots', name: 'Princess Toots', line: 'It was the dog.', hat: 'crown', fur: ['#9a78d6', '#c3a5f3', '#dfcbff'], scarf: ['#d99a00', '#ffc62e', '#ffe07a'] },
-    { id: 'meatball', name: 'Chef Meatball', line: 'Ate the whole menu.', hat: 'chef', fur: ['#d9a86a', '#fbdcae', '#fff0d6'], scarf: ['#c62f2f', '#ee4b45', '#ff8f86'] },
-    { id: 'fluffington', name: 'Sir Fluffington', line: 'Knocks cups off tables, politely.', hat: 'tophat', eyes: '#ffe08a', fur: ['#3f4a63', '#63708f', '#8d9aba'], scarf: ['#7c2352', '#b0387a', '#dc72a8'] },
-    { id: 'sprinkles', name: 'Sprinkles', line: 'Definitely a real unicorn.', hat: 'horn', fur: ['#f06aa7', '#ff9fcb', '#ffcbe3'], scarf: ['#6a4bd0', '#9374f5', '#c0aaff'] },
-    { id: 'disco', name: 'Disco Dave', line: 'Hears music. There is no music.', hat: 'shades', fur: ['rgba(70,40,130,.3)', 'rainbow', 'rgba(255,255,255,.45)'], scarf: ['#3b3550', '#5a5275', '#8d86ad'] },
+    { id: 'biscuit', name: 'Biscuit', line: 'Brave. Hungry. Mostly hungry.', fur: ['#e27300', '#ffa31c', '#ffc65c'], scarf: ['#b81e2c', '#fb3338', '#ff7a6e'],
+      power: 'Mega Meow', does: 'A meow so loud it blasts traffic into the sky.', quirk: 'So hungry that nearby fish jump into his mouth.',
+      says: ['MEOW!', 'snack?', 'is that food', 'feed me', 'meow meow'], voice: [1, 0.45], build: [1, 1], hop: [1, 1, 1] },
+    { id: 'mochi', name: 'Mochi', line: 'Can technically fly.', hat: 'beanie', fur: ['#6f7787', '#a3abb9', '#c9d0da'], scarf: ['#1f6fc4', '#3f97ee', '#84c0ff'],
+      power: 'Propeller Power', does: 'Take off and fly over everything for six seconds.', quirk: 'Hovers for a moment before falling into water.',
+      says: ['wheee!', 'brrrrr', 'up up up!', 'mew?'], voice: [1.55, 0.28], build: [0.9, 0.92], hop: [1.7, 0.7, 1] },
+    { id: 'marshmallow', name: 'Marshmallow', line: 'Has never once been dirty.', hat: 'bow', fur: ['#e3d5cf', '#fff6ee', '#ffffff'], scarf: ['#e0578f', '#ff86b4', '#ffb6d2'],
+      power: 'Extra Fluffy', does: 'Puff up into a giant and squash everything in the way.', quirk: 'So squishy that the first bonk in every room bounces off.',
+      says: ['poof', 'squish', 'floof!', 'mrrrf'], voice: [1.2, 0.6], build: [1.14, 0.97], hop: [1.5, 2, 0.6] },
+    { id: 'midnight', name: 'Ninja Midnight', line: 'You did not see this cat.', hat: 'ninja', eyes: '#ffd84a', fur: ['#27252f', '#45424f', '#67637a'], scarf: ['#d99a00', '#ffc62e', '#ffe07a'],
+      power: 'Smoke Bomb', does: 'Vanish, leave a log, and appear on a safe spot up ahead.', quirk: 'Hops much faster than anybody else.',
+      says: ['...', '(silence)', 'you heard nothing', 'shhh'], voice: [0.8, 0.16], build: [0.92, 1.02], hop: [0.6, 0.6, 2] },
+    { id: 'bubbles', name: 'Bubbles', line: 'The only cat who likes baths.', hat: 'cap', fur: ['#3f8fd6', '#74bdf5', '#a9dafc'], scarf: ['#e07f00', '#ffa726', '#ffcc80'],
+      power: 'Bubble Wrap', does: 'Wrap every cat in bubbles that soak up three mistakes.', quirk: 'Can swim. In anything. Even lava.',
+      says: ['blub', 'bath time!', 'rub a dub', 'splish'], voice: [1.35, 0.4], build: [1, 1], hop: [1.1, 1.2, 1] },
+    { id: 'toast', name: 'Professor Toast', line: 'Stuck. Refuses help.', hat: 'bread', fur: ['#b98045', '#e2b278', '#f3cfa0'], scarf: ['#2e9d57', '#4cc777', '#8fe3aa'],
+      power: 'Slow Toast', does: 'Think so hard that time slows down.', quirk: 'Already flat, so giant rolling things roll right over him.',
+      says: ['actually...', 'indeed.', 'fascinating', 'I am fine', 'crumbs!'], voice: [0.72, 0.5], build: [1, 1], hop: [0.8, 0.8, 0.5] },
+    { id: 'soggy', name: 'Captain Soggy', line: 'Terrified of water.', hat: 'pirate', eyes: '#9ff0ea', fur: ['#5f3f2c', '#8d6243', '#ad8160'], scarf: ['#1d8f8a', '#35c0b9', '#82e2dc'],
+      power: 'Walk the Plank', does: 'Drop a pirate plank straight ahead, over water and traffic.', quirk: 'Pirate counting: every fish is worth two.',
+      says: ['ARRR!', 'yo ho no', 'me-ARRR-ow', 'land ho!'], voice: [0.62, 0.55], build: [1.04, 1], hop: [1, 1.1, 2.2] },
+    { id: 'toots', name: 'Princess Toots', line: 'It was the dog.', hat: 'crown', fur: ['#9a78d6', '#c3a5f3', '#dfcbff'], scarf: ['#d99a00', '#ffc62e', '#ffe07a'],
+      power: 'Royal Toot', does: 'Rocket up the room on a toot. Traffic behind it regrets everything.', quirk: 'Traffic slows down near her. It is the smell.',
+      says: ['pardon me', 'it was the dog', 'how dare you', 'pfft'], voice: [1.4, 0.7], build: [0.97, 1], hop: [1, 1, 1] },
+    { id: 'meatball', name: 'Chef Meatball', line: 'Ate the whole menu.', hat: 'chef', fur: ['#d9a86a', '#fbdcae', '#fff0d6'], scarf: ['#c62f2f', '#ee4b45', '#ff8f86'],
+      power: 'Dinner Time', does: 'Turn all the traffic ahead into fish.', quirk: 'Eats his feelings: every five fish heal a heart.',
+      says: ['MORE SAUCE', 'mamma meow', 'seconds?', 'delicious'], voice: [0.66, 0.65], build: [1.24, 0.98], hop: [0.7, 1.7, 0.6] },
+    { id: 'fluffington', name: 'Sir Fluffington', line: 'Knocks cups off tables, politely.', hat: 'tophat', eyes: '#ffe08a', fur: ['#3f4a63', '#63708f', '#8d9aba'], scarf: ['#7c2352', '#b0387a', '#dc72a8'],
+      power: 'Oops, How Clumsy', does: 'One giant paw sweeps everything ahead off the floor.', quirk: 'Furniture never stops him. He knocks it over.',
+      says: ['good day', 'quite.', 'I say!', 'charmed'], voice: [0.78, 0.75], build: [0.96, 1.05], hop: [0.9, 0.6, 0.1] },
+    { id: 'sprinkles', name: 'Sprinkles', line: 'Definitely a real unicorn.', hat: 'horn', fur: ['#f06aa7', '#ff9fcb', '#ffcbe3'], scarf: ['#6a4bd0', '#9374f5', '#c0aaff'],
+      power: 'Rainbow Gallop', does: 'Charge through everything. Whatever you hit turns into fish.', quirk: 'Lucky: extra treats in every room.',
+      says: ['neigh?', 'I am a horse', 'sparkle!', 'meigh'], voice: [1.65, 0.5], build: [1, 1], hop: [1.4, 1.1, 1.6] },
+    { id: 'disco', name: 'Disco Dave', line: 'Hears music. There is no music.', hat: 'shades', fur: ['rgba(70,40,130,.3)', 'rainbow', 'rgba(255,255,255,.45)'], scarf: ['#3b3550', '#5a5275', '#8d86ad'],
+      power: 'Dance Party', does: 'All the traffic stops to dance. Walk right through it.', quirk: 'Stand still and he dances, which charges him up.',
+      says: ['untz untz', 'get down!', 'groovy', 'ow!', 'boogie'], voice: [1.1, 0.35], build: [0.97, 1.02], hop: [1.2, 1.2, 2.4] },
   ];
   const byId = (id) => LIST.find((c) => c.id === id) || LIST[0];
 
@@ -335,7 +362,7 @@ const Cats = (() => {
     c.translate(x, y);
     if (alpha !== 1) c.globalAlpha *= alpha;
     if (turn) { c.translate(0, -TALL * size * 0.45); c.rotate(turn); c.translate(0, TALL * size * 0.45); }
-    c.scale((look === 'left' ? -1 : 1) * K * size * sx, K * size * sy);
+    c.scale((look === 'left' ? -1 : 1) * K * size * sx * who.build[0], K * size * sy * who.build[1]);
     c.translate(-MID, -FEET);
     if (parts === 'all') {
       BODY[view](c, who, fur, { wag: Math.sin(t * 2.6), stride, sway: Math.sin(t * 3.4) * 0.08 + Math.abs(stride) * 0.25 });
@@ -360,7 +387,7 @@ const Cats = (() => {
     const breath = Math.sin(t * 2.2);
     c.save();
     c.translate(x, y);
-    c.scale(K * size, K * size);
+    c.scale(K * size * who.build[0], K * size * who.build[1]);
     const bright = who.fur[1] === 'rainbow';
     const fur = bright ? rainbow(c, [-330, -200], [280, 20]) : who.fur[1];
 

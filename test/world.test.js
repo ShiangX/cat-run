@@ -7,6 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const R = require('../js/world.js');
+const { CATS, SUPERS } = require('../js/powers.js');
 
 const DT = 0.05;
 const HOP_TICKS = 3;
@@ -168,25 +169,15 @@ test('a cardboard box takes the hit instead of a heart', () => {
 
 test('zoomies knock toilets away', () => {
   const w = lane(toilet(2.5));
-  w.players[0].zoom = 5;
+  w.players[0].fx.zoom = 5;
   w.hop(0, 'up');
   const seen = run(w, 1);
   assert.ok(seen.includes('smash') && !seen.includes('bonk'));
 });
 
-test('eight fish charge one MEGA MEOW, which clears the road', () => {
-  const w = lane(toilet(-1));
-  w.meow(0);
-  assert.deepEqual(run(w, 0.1), ['meow']);
-  w.meter = R.METER;
-  w.meow(0);
-  assert.ok(run(w, 0.6).includes('smash'));
-  assert.equal(w.meter, 0);
-});
-
 test('a launched toilet is launched once, and stays gone until it comes back around', () => {
   const w = lane(toilet(-1.37));
-  w.meter = R.METER;
+  w.players[0].meter = CATS.biscuit.need;
   w.meow(0);
   assert.equal(run(w, 1.5).filter((e) => e === 'smash').length, 1);
   assert.notEqual(w.room.rows[1].cars[0].away, null);
@@ -196,8 +187,9 @@ test('a launched toilet is launched once, and stays gone until it comes back aro
 
 test('mashing random keys never puts a cat somewhere impossible', () => {
   const rand = R.seeded(77);
-  for (let seed = 0; seed < 12; seed++) {
-    const w = new R.World({ seats: 1 + (seed % 2), easy: true, seed });
+  for (let seed = 0; seed < 24; seed++) {
+    const names = Object.keys(CATS);
+    const w = new R.World({ cats: seed % 2 ? [names[seed % 12], names[(seed + 5) % 12]] : [names[seed % 12]], easy: true, seed });
     for (let i = 0; i < 60 * 90; i++) {
       if (rand() < 0.14) w.hop(Math.floor(rand() * 2), ['up', 'up', 'up', 'left', 'right', 'down'][Math.floor(rand() * 6)]);
       if (rand() < 0.01) w.meow(0);
@@ -208,7 +200,7 @@ test('mashing random keys never puts a cat somewhere impossible', () => {
         if (p.state.kind !== 'sit') continue;
         const row = w.room.rows[p.row];
         const under = row.things[Math.round(p.x)];
-        assert.ok(row.kind === 'river' || !under || under.kind !== 'block', 'standing inside the furniture');
+        assert.ok(row.kind === 'river' || !under || under.kind !== 'block' || R.has(p, 'over'), 'standing inside the furniture');
       }
       if (w.phase.kind === 'clear' && w.phase.t > 0.5) w.nextRoom();
     }
@@ -237,7 +229,7 @@ test('you cannot hop through a potted plant or off the edge', () => {
 });
 
 test('with two cats the run ends only when both are out, and a new room brings one back', () => {
-  const w = new R.World({ seats: 2, seed: 3 });
+  const w = new R.World({ cats: ['biscuit', 'mochi'], seed: 3 });
   w.players[0].hearts = 0;
   w.players[0].state = { kind: 'out' };
   run(w, 0.1);
@@ -249,7 +241,7 @@ test('with two cats the run ends only when both are out, and a new room brings o
 });
 
 test('a cat left far behind gets a bubble ride to the front', () => {
-  const w = new R.World({ seats: 2, seed: 3 });
+  const w = new R.World({ cats: ['biscuit', 'mochi'], seed: 3 });
   const [slow, fast] = w.players;
   fast.row = 9; fast.x = 4; fast.safe = { row: 9, x: 4 };
   assert.ok(run(w, 2).includes('bubble'));
@@ -268,4 +260,178 @@ test('every stage in the running order has all of its art', () => {
     assert.ok(['sink', 'launch', 'drift'].includes(stage.dunk) && ['drip', 'smoke', 'shiver'].includes(stage.after), `${theme}: dunk or after`);
   }
   assert.equal(new Set(R.THEMES).size, 8);
+});
+
+// ---------------------------------------------------------------- twelve cats, twelve ways to play
+
+/** Two roads, a river and another road, with a cat about to cross them. */
+function course(cat, { ready = true, extra } = {}) {
+  const w = new R.World({ cats: [cat], seed: 5 });
+  const floor = () => ({ kind: 'floor', things: {} });
+  const cars = (...xs) => ({ kind: 'road', dir: 1, speed: 2, mats: [], things: {}, cars: xs.map((x) => ({ x, away: null })) });
+  w.room.rows = [floor(), cars(1, 7), floor(), { kind: 'river', dir: 1, speed: 1, rafts: [{ x: -8, len: 2 }], things: {} }, floor(), cars(4), floor(), { kind: 'goal', things: {} }];
+  if (extra) extra(w.room.rows);
+  if (ready) w.players[0].meter = CATS[cat].need;
+  return [w, w.players[0]];
+}
+const cross = (w, hops, gap = 0.3) => { const seen = []; for (const dir of hops) { w.hop(0, dir); seen.push(...run(w, gap)); } return seen; };
+const hurt = (seen) => seen.filter((e) => e === 'bonk' || e === 'splash');
+
+test('every cat has a super that exists, and no two share one', () => {
+  const supers = Object.values(CATS).map((c) => c.super);
+  assert.equal(new Set(supers).size, 12);
+  for (const s of supers) assert.equal(typeof SUPERS[s], 'function', s);
+});
+
+test('the meow button is only a meow until the fish are in', () => {
+  const [w, p] = course('biscuit', { ready: false });
+  w.meow(0);
+  assert.deepEqual(run(w, 0.1), ['meow']);
+  p.meter = CATS.biscuit.need;
+  w.meow(0);
+  assert.ok(run(w, 0.6).includes('smash'));
+  assert.equal(p.meter, 0);
+});
+
+test('Biscuit pulls in fish from the next tile over', () => {
+  const eats = (cat) => { const [w, p] = course(cat, { ready: false, extra: (rows) => { rows[0].things[2] = { kind: 'fish' }; } }); w.hop(0, 'left'); run(w, 0.3); return p.meter; };
+  assert.equal(eats('biscuit'), 1);
+  assert.equal(eats('mochi'), 0);
+});
+
+test('Mochi flies over traffic and water, and hangs in the air a moment without it', () => {
+  const [w] = course('mochi', { extra: (rows) => { rows[1].cars = [3, 4, 5].map((x) => ({ x, away: null })); } });
+  w.meow(0);
+  assert.deepEqual(hurt(cross(w, ['up', 'up', 'up', 'up'])), []);
+  const [v, p] = course('mochi', { ready: false });
+  p.row = 2;
+  v.hop(0, 'up');
+  assert.deepEqual(hurt(run(v, 1)), []);
+  assert.deepEqual(hurt(run(v, 1)), ['splash']);
+});
+
+test('Marshmallow shrugs off the first bonk of the room, and flattens traffic when giant', () => {
+  const crash = (w) => { w.room.rows[1].cars = [{ x: 3.6, away: null }]; w.players[0].guard = 0; return run(w, 0.4); };
+  const [w, p] = course('marshmallow', { ready: false });
+  p.row = 1;
+  assert.ok(crash(w).includes('boing'));
+  assert.equal(p.hearts, R.HEARTS);
+  assert.deepEqual(hurt(crash(w)), ['bonk']);
+  const [v, q] = course('marshmallow');
+  v.meow(0);
+  q.row = 1;
+  assert.ok(crash(v).includes('smash'));
+  assert.equal(q.soft, true, 'being giant should not use up the free one');
+});
+
+test('Midnight vanishes and turns up on a safe floor ahead, or in the basket', () => {
+  const [w, p] = course('midnight');
+  w.meow(0);
+  assert.deepEqual(hurt(run(w, 0.7)), []);
+  assert.equal(p.row, 4);
+  p.row = 6; p.meter = 99;
+  w.meow(0);
+  run(w, 0.7);
+  assert.equal(w.phase.kind, 'clear');
+});
+
+test('Bubbles can swim, and her bubbles save everybody from three mistakes', () => {
+  const [w, p] = course('bubbles', { ready: false });
+  p.row = 2;
+  w.hop(0, 'up');
+  assert.deepEqual(hurt(run(w, 6)), []);
+  assert.equal(p.row, 3);
+  const two = new R.World({ cats: ['bubbles', 'soggy'], seed: 3 });
+  two.players[0].meter = 99;
+  two.meow(0);
+  assert.deepEqual(two.players.map((q) => q.wrap), [3, 3]);
+  two.oops(two.players[1], 'bonk');
+  assert.deepEqual([two.players[1].wrap, two.players[1].hearts], [2, R.HEARTS]);
+});
+
+test('Professor Toast slows the world down, and is already flat', () => {
+  const far = (slow) => { const [w] = course('toast'); if (slow) w.meow(0); run(w, 1); return w.room.rows[1].travel; };
+  assert.ok(far(true) < far(false) * 0.4);
+  const roll = (cat) => {
+    const [w, p] = course(cat, { ready: false, extra: (rows) => { rows[1] = { kind: 'dash', dir: 1, speed: 13, mats: [], things: {}, pause: 3, roller: { kind: 'roll', x: 0 } }; } });
+    p.row = 1;
+    return hurt(run(w, 0.6));
+  };
+  assert.deepEqual([roll('toast'), roll('biscuit')], [[], ['bonk']]);
+});
+
+test('Captain Soggy walks his plank straight across everything', () => {
+  const [w, p] = course('soggy', { extra: (rows) => { rows[2].things[4] = { kind: 'block', look: 1 }; } });
+  w.meow(0);
+  assert.deepEqual(hurt(cross(w, ['up', 'up', 'up', 'up', 'up', 'up'], 0.8)), []);
+  assert.equal(p.row, 6);
+  assert.equal(CATS.soggy.worth, 2);
+});
+
+test('Princess Toots rockets ahead, and traffic keeps its distance', () => {
+  const [w, p] = course('toots');
+  w.meow(0);
+  assert.deepEqual(hurt(run(w, 1.1)), []);
+  assert.equal(p.row, 6);
+  const travel = (cat) => { const [v] = course(cat, { ready: false }); run(v, 1); return v.room.rows[1].travel; };
+  assert.ok(Math.abs(travel('toots') - travel('biscuit') / 2) < 0.05);
+});
+
+test('Chef Meatball turns traffic into fish, and fish into hearts', () => {
+  const [w, p] = course('meatball');
+  w.meow(0);
+  assert.deepEqual(Object.keys(w.room.rows[1].things), ['1', '7']);
+  assert.ok(w.room.rows[1].cars.every((c) => c.away !== null));
+  p.hearts = 1;
+  for (let i = 0; i < CATS.meatball.heals; i++) w.eat(p, { x: 4, row: 0 });
+  assert.equal(p.hearts, 2);
+});
+
+test('Sir Fluffington knocks furniture over, and his paw clears the way ahead', () => {
+  const clutter = (rows) => { rows[0].things[3] = { kind: 'block', look: 1 }; rows[2].things[4] = { kind: 'block', look: 2 }; };
+  const [w, p] = course('fluffington', { extra: clutter });
+  w.hop(0, 'left');
+  assert.ok(run(w, 0.3).includes('shove'));
+  assert.equal(p.x, 3);
+  w.meow(0);
+  assert.equal(w.room.rows[2].things[4], undefined);
+  assert.ok(w.room.rows[5].cars.every((c) => c.away !== null));
+});
+
+test('Sprinkles gets extra treats in every room, and gallops straight through traffic for fish', () => {
+  const treats = (cat) => { let n = 0; for (let seed = 1; seed < 9; seed++) for (const row of new R.World({ cats: [cat], room: 4, seed }).room.rows) n += Object.values(row.things).filter((t) => ['catnip', 'box', 'heart'].includes(t.kind)).length; return n; };
+  assert.ok(treats('sprinkles') > treats('biscuit'));
+  const [w, p] = course('sprinkles');
+  w.meow(0);
+  w.room.rows[1].cars = [{ x: 4, away: null }];
+  const seen = cross(w, ['up']);
+  assert.ok(seen.includes('smash') && seen.includes('fish'));
+  assert.deepEqual(hurt(seen), []);
+  assert.equal(p.hearts, R.HEARTS);
+});
+
+test('Disco Dave stops traffic, and dancing on the spot charges him up', () => {
+  const [w, p] = course('disco');
+  w.meow(0);
+  w.room.rows[1].cars = [{ x: 4, away: null }];
+  const seen = cross(w, ['up']);
+  assert.deepEqual(hurt(seen), []);
+  assert.equal(w.room.rows[1].cars[0].x, 4);
+  p.meter = 0;
+  run(w, 3);
+  assert.ok(p.meter > 1);
+});
+
+test('every cat has its powers, its story, and something to see and hear when its super goes off', () => {
+  const read = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '../js', f), 'utf8');
+  global.Path2D = class {};
+  const Art = new Function(`${read('art.js')}; return Art;`)();
+  const { LIST } = new Function('Art', `${read('cats.js')}; return Cats;`)(Art);
+  assert.deepEqual(LIST.map((c) => c.id).sort(), Object.keys(CATS).sort());
+  for (const cat of LIST) {
+    for (const field of ['name', 'line', 'power', 'does', 'quirk']) assert.ok(cat[field], `${cat.id} has no ${field}`);
+    assert.ok(cat.says.length > 2, `${cat.id} needs more to say`);
+    const name = CATS[cat.id].super;
+    for (const file of ['view.js', 'sound.js', 'main.js']) assert.match(read(file), new RegExp(`\\n    ${name}[(:]`), `${file} does nothing for ${name}`);
+  }
 });

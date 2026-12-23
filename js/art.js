@@ -413,6 +413,23 @@ const Art = (() => {
       paw(c, 22, -98, 0.95, '#fff');
     }],
 
+    // ---- props for the supers
+    log: [-52, -96, 52, 10, (c) => {
+      path(c, 'M-32,-70 L-32,-8 C-26,6 26,6 32,-8 L32,-70Z', '#a8713f', 7);
+      line(c, 'M-20,-52 V-12 M-4,-46 V-6 M12,-54 V-16 M23,-40 V-10', '#7f5029', 5);
+      oval(c, 0, -70, 32, 14, '#efcf9c', 7); oval(c, 0, -70, 19, 8, null, 4); oval(c, 0, -70, 8, 3.4, '#c99a62', 3);
+      path(c, 'M32,-44 L48,-54 L46,-40 L32,-32Z', '#a8713f', 6); oval(c, 48, -60, 9, 6, '#6bdc6f', 4, -0.5);
+    }],
+    discoball: [-74, -260, 74, 74, (c) => {
+      line(c, 'M0,-260 V-66', INK, 9);
+      oval(c, 0, 0, 66, 66, '#c9d3f2', 8);
+      c.save(); c.beginPath(); c.arc(0, 0, 62, 0, 7); c.clip();
+      const shades = ['#fff', '#a9b8ea', '#ffb3dc', '#8fe0ff', '#dfe6ff', '#c7a9ff'];
+      for (let y = -3; y < 4; y++) for (let x = -4; x < 5; x++) { const w = Math.cos((y * 18) / 66) * 16; box(c, x * w - w / 2, y * 18 - 8, w - 2, 16, 2, shades[Math.abs(x * 5 + y * 3) % 6]); }
+      c.restore();
+      oval(c, 0, 0, 66, 66, null, 8); oval(c, -24, -26, 11, 8, '#fff', 0, -0.6);
+    }],
+
     // ---- things to pick up
     cucumber: [-52, -46, 52, 14, (c) => {
       c.rotate(-0.16);

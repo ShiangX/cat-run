@@ -58,16 +58,20 @@
     display: grid; place-items: center; padding: 0; box-shadow: 0 4px 0 var(--ink);
   }
   .round:active { translate: 0 3px; box-shadow: 0 1px 0 var(--ink); }
-  #meow {
-    pointer-events: auto; right: calc(18px + var(--right)); bottom: calc(22px + var(--bottom));
-    width: 116px; height: 116px; border-radius: 50%; padding: 0; background: #fff; font-size: 23px; line-height: 1;
-    box-shadow: 0 6px 0 var(--ink); --full: 0;
-    background: radial-gradient(circle, #fff 0 57%, transparent 58%), conic-gradient(var(--sun) calc(var(--full) * 1turn), #e8dfe9 0);
+  /* one super button per cat: its face, ringed by how charged it is */
+  .super {
+    pointer-events: auto; bottom: calc(20px + var(--bottom)); width: 124px; height: 124px; border-radius: 50%; padding: 0;
+    box-shadow: 0 6px 0 var(--ink); --full: 0; --glow: var(--sun);
+    background: radial-gradient(circle, #fff 0 56%, transparent 57%), conic-gradient(var(--glow) calc(var(--full) * 1turn), #e8dfe9 0);
   }
-  #meow small { display: block; font: 700 12px/1.1 ui-rounded, system-ui, sans-serif; color: var(--quiet); margin-top: 4px; }
-  #meow:active { translate: 0 4px; box-shadow: 0 2px 0 var(--ink); }
-  #meow.ready { background: var(--sun); animation: throb .5s infinite alternate ease-in-out; }
-  #meow.ready small { color: var(--ink); }
+  .super.on-right { right: calc(18px + var(--right)); } .super.on-left { left: calc(18px + var(--left)); }
+  .super canvas { position: absolute; inset: 9%; width: 82%; height: 82%; }
+  .super span { position: absolute; bottom: calc(100% + 8px); white-space: nowrap; font-size: 19px; line-height: 1; }
+  .super.on-right span { right: 0; } .super.on-left span { left: 0; }
+  .super i { position: absolute; bottom: -8px; left: 50%; translate: -50% 0; font: 400 14px/1 "Titan One", system-ui; background: var(--ink); color: #fff; border-radius: 99px; padding: 4px 10px 5px; white-space: nowrap; }
+  .super:active { translate: 0 4px; box-shadow: 0 2px 0 var(--ink); }
+  .super.ready { background: var(--glow); animation: throb .45s infinite alternate ease-in-out; }
+  .super.ready span { font-size: 24px; color: var(--sun); }
   @keyframes throb { to { scale: 1.12; rotate: 4deg; } }
 
   #sign { inset: 0; display: grid; place-items: center; opacity: 0; }
@@ -126,22 +130,35 @@
   .wide .cat canvas { aspect-ratio: 11 / 8; border-radius: 14px; display: block; margin-bottom: 6px; }
   .cat { background: #fff; border-radius: 20px; padding: 6px 4px 9px; position: relative; font-family: inherit; }
   .cat canvas { width: 100%; aspect-ratio: 1; }
-  .cat .name { display: block; font-size: 14px; line-height: 1.1; min-height: 2.2em; display: grid; place-items: center; }
+  .cat .name { display: block; font-size: 13px; letter-spacing: -.02em; line-height: 1.1; min-height: 2.2em; display: grid; place-items: center; }
   .cat.shy canvas { filter: brightness(0) opacity(.16); }
   .cat.shy { background: #efe5ec; cursor: default; color: var(--quiet); }
   .cat .on { position: absolute; top: -9px; width: 30px; height: 30px; border-radius: 50%; border: 4px solid var(--ink); color: #fff; font: 400 14px/22px "Titan One", system-ui; }
   .cat .on.one { left: -7px; background: #49b6ff; } .cat .on.two { right: -7px; background: #ff8fc0; }
   .cat.mine { background: #fff1b8; }
   #tagline { min-height: 1.4em; margin: 0 0 12px; }
+
+  .foot { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 12px 24px 22px; background: linear-gradient(transparent, var(--paper) 14px); }
+
+  /* whoever is picked, showing off */
+  .star { display: grid; grid-template-columns: 210px 1fr; grid-template-rows: auto 1fr; gap: 0 20px; align-items: start; text-align: left; background: #fff; border: 4px solid var(--ink); border-radius: 26px; padding: 12px 20px 12px 12px; margin-bottom: 4px; }
+  .star canvas { width: 210px; height: 210px; border-radius: 18px; display: block; grid-row: 1 / 3; }
+  .star h3 { margin: 0; font: 400 30px/1.05 "Titan One", system-ui; }
+  .star p { margin: 2px 0 10px; }
+  .star dl { margin: 0; display: grid; gap: 8px; }
+  .star dt { font: 400 13px/1 "Titan One", system-ui; display: inline-block; border: 3px solid var(--ink); border-radius: 99px; padding: 4px 10px 5px; background: var(--sun); margin-right: 6px; }
+  .star .q dt { background: var(--teal); color: #fff; }
+  .star dd { margin: 4px 0 0; font-size: 16px; line-height: 1.3; } .star dd b { font-family: "Titan One", system-ui; font-weight: 400; }
+  @media (max-width: 600px) { .star canvas { grid-row: 1; } .star dl { grid-column: 1 / -1 !important; margin-top: 8px !important; } .star { align-items: center; grid-template-columns: 104px 1fr; gap: 4px 12px; padding: 10px; border-radius: 20px; } .star canvas { width: 104px; height: 104px; } .star h3 { font-size: 22px; } .star dl { grid-column: 1 / -1; } .star p { margin-bottom: 0; font-size: 15px; } .star dd { font-size: 15px; } }
   #prize canvas { width: min(300px, 70vw); height: min(300px, 70vw); margin: 0 auto; }
   [hidden] { display: none !important; }
 
   @media (max-width: 600px) {
     .hearts img { width: 34px; } #steps { font-size: 50px; } .fish { font-size: 28px; } .fish img { width: 40px; } .round { width: 46px; height: 46px; }
-    #meow { width: 96px; height: 96px; font-size: 19px; } .card { padding: 18px; border-radius: 28px; } .chip { font-size: 16px; padding: 9px 14px 10px; }
+    .super { width: 98px; height: 98px; } .super span { font-size: 15px; } .super.ready span { font-size: 18px; } .card { padding: 18px; border-radius: 28px; } .chip { font-size: 16px; padding: 9px 14px 10px; }
   }
   @media (max-height: 560px) { .how { display: none; } .big { font-size: 26px; padding: 9px 36px 11px; } .logo { margin-top: .26em; } }
-  @media (prefers-reduced-motion: reduce) { .logo span, #meow.ready { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .logo span, .super.ready { animation: none; } }
 </style>
 </head>
 <body>
@@ -153,7 +170,7 @@
     <div class="fish num inked"><img src="art/fish.png" alt="Fish"><span id="fish">0</span></div>
     <button class="round" id="pause" aria-label="Pause"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M6 3v14M14 3v14" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></button>
   </div>
-  <button id="meow">MEOW</button>
+  <div id="supers" style="inset:0"></div>
   <div id="sign"><div><h2 class="inked"></h2><p class="inked"></p></div></div>
 </div>
 
@@ -209,9 +226,17 @@
   <div class="card">
     <div class="top"><h2>Cat closet</h2><div class="fish num"><img src="art/fish.png" alt="Fish"><span id="bank">0</span></div></div>
     <div class="row" id="whose" hidden><button class="chip" id="seat0" aria-pressed="true">Player 1</button><button class="chip" id="seat1" aria-pressed="false">Player 2</button></div>
+    <div class="star">
+      <canvas id="starCat" width="420" height="420"></canvas>
+      <div><h3 id="starName"></h3><p id="starLine"></p></div>
+      <dl style="grid-column:2">
+        <div><dt>Super</dt><dd><b id="starPower"></b> <span id="starDoes"></span></dd></div>
+        <div class="q"><dt>Always</dt><dd id="starQuirk"></dd></div>
+      </dl>
+    </div>
     <div class="cats" id="cats"></div>
     <p id="tagline"></p>
-    <div class="row"><button class="big" id="openBox" style="font-size:22px;padding:12px 26px 13px"></button><button class="chip" id="closetDone">Done</button></div>
+    <div class="row foot"><button class="big" id="openBox" style="font-size:22px;padding:12px 26px 13px"></button><button class="chip" id="closetDone">Done</button></div>
   </div>
 </div>
 
@@ -220,10 +245,12 @@
     <canvas width="600" height="600"></canvas>
     <h2 id="prizeName"></h2>
     <p id="prizeLine"></p>
+    <p id="prizePower" style="color:var(--ink)"></p>
     <div class="row"><button class="big" id="prizeOk" hidden>Hooray!</button></div>
   </div>
 </div>
 
+<script src="js/powers.js"></script>
 <script src="js/world.js"></script>
 <script src="js/art.js"></script>
 <script src="js/cats.js"></script>

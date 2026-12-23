@@ -21,9 +21,13 @@ const View = (() => {
   const cam = { y: -1.2, shake: 0, set: false };
   let bits = [];                // particles
   let words = [];               // BONK!
-  let flying = [];              // launched toilets
+  let flying = [];              // launched toilets, and furniture that was in Sir Fluffington's way
+  let props = [];               // things a super leaves around for a bit: { kind, x, y, t, life }
+  let snacks = [];              // fish on their way into a cat
+  let cutin = null;             // { cat, seat, t }, the big face when a super goes off
+  let beat = 0;                 // traffic's own clock, so it wobbles slower in slow motion
+  const wobbles = [0, 0];       // when each cat last got squashed
   let trails = [[], []];
-  let picks = ['biscuit', 'mochi'];
   let clock = 0;
   let iris = 1;                 // 1 is wide open, 0 is closed
 
@@ -90,14 +94,81 @@ const View = (() => {
 
   const place = (p) => { const at = Rules.pose(p); return [at.x * 100, -at.y * 100 - at.lift * 100]; };
 
+  const who = (e) => Cats.byId(e.p.cat);
+  const puff = (x, y, n, r) => burst(x, y, n, () => ({ ...spray(120, 0), colour: pick(['rgba(150,220,90,.65)', 'rgba(190,240,120,.6)', 'rgba(120,190,80,.6)']), r: r + Math.random() * r, life: 1.1, g: -60 }));
+  const smoke = (x, y) => burst(x, y, 26, () => ({ ...spray(240, 30), colour: pick(['rgba(90,84,120,.75)', 'rgba(140,134,170,.7)', 'rgba(60,54,86,.7)']), r: 30 + Math.random() * 18, life: 0.7, g: -80 }));
+
+  // What each cat kicks up when it hops: how many, which colours, and anything unusual about them.
+  const DUST = {
+    marshmallow: [6, ['#fff', '#fff6ee'], { r: 11 }],
+    midnight: [3, ['rgba(60,54,86,.5)'], { r: 9 }],
+    bubbles: [5, ['rgba(216,243,255,.85)', '#fff'], { g: -220, life: 0.7 }],
+    toast: [5, ['#c9803a', '#ffe3ad'], { r: 5, g: 700, shape: 'paper', spin: 9 }],
+    soggy: [3, ['#ffd43d'], { r: 6, g: 700 }],
+    meatball: [8, ['rgba(255,255,255,.8)'], { r: 10 }],
+    sprinkles: [6, ['#ff5a8a', '#ffe14d', '#49b6ff', '#6bdc6f'], { shape: 'star', r: 6, life: 0.6, g: 200 }],
+    disco: [4, ['#ff4fa0', '#7de9ff', '#ffe14d'], { shape: 'star', r: 6, life: 0.5 }],
+  };
+
+  // The moment each super goes off. What it keeps doing afterwards is drawn from the rules' state.
+  const SUPER = {
+    blast(e, x, y) { word('MEEEOOOWWW!!!', BASKET * 100, y - 190, { size: 92, colour: '#ffd43d', life: 1.7 }); cam.shake = 0.9; },
+    giant(e, x, y) { word('FLOOOOF!', x, y - 330, { size: 70, colour: '#ffd6e6', life: 1.4 }); burst(x, y - 40, 26, () => ({ ...spray(460, 60), colour: '#fff', r: 16, life: 0.7, g: 0 })); },
+    fly(e, x, y) { word('LIFTOFF!', x, y - 210, { size: 60, colour: '#8fe0ff', life: 1.2 }); burst(x, y + 20, 18, () => ({ ...spray(340, 0), colour: '#fff', r: 11, life: 0.5, g: 0 })); },
+    gallop(e, x, y) { word('NEEEIIIGH!', x, y - 180, { size: 68, colour: '#ff9fcb', life: 1.4 }); confetti(x, y - 40, 34); },
+    poof(e, x, y) { smoke(x, y - 40); props.push({ kind: 'log', x, y: y + FEET, t: 0, life: 2.6 }); },
+    wrap(e, x, y) { word('BLUB BLUB!', x, y - 180, { size: 56, colour: '#d8f3ff', life: 1.2 }); burst(x, y - 60, 34, () => ({ ...spray(420, 60), colour: pick(['#d8f3ff', '#fff', '#aee6ff']), r: 12, life: 1, g: -160 })); },
+    plank(e, x, y) { word('WALK THE PLANK!', BASKET * 100, y - 240, { size: 62, colour: '#f3c98b', life: 1.4 }); cam.shake = 0.8; },
+    slow: (e, x, y) => word('t h i n k i n g . . .', BASKET * 100, y - 210, { size: 54, colour: '#ffe3ad', life: 2 }),
+    toot(e, x, y) { word('PFFFFFFFFFT!', x, y - 170, { size: 78, colour: '#b9f26a', life: 1.6 }); puff(x, y, 24, 26); cam.shake = 0.6; },
+    feast: (e, x, y) => word('DINNER IS SERVED!', BASKET * 100, y - 210, { size: 58, colour: '#ffb27d', life: 1.5 }),
+    swipe(e, x, y) { props.push({ kind: 'paw', x: 0, y: y - 340, t: -BANNER, life: PAW.life }); word('oh dear, how clumsy of me', BASKET * 100, y - 190, { size: 44, colour: '#dfe4ff', life: 1.8 }); },
+    dance: (e, x, y) => word("EVERYBODY DANCE!", BASKET * 100, y - 210, { size: 62, colour: '#ff8ae0', life: 1.6 }),
+  };
+
+  const BANNER = 0.5;           // main.js holds the world still for this long too
+
+  // Sir Fluffington's paw crosses from right to left. `when` is how long until it gets to x.
+  const PAW = { life: 0.8, from: 1500, to: -1500, at(t) { return this.from + (this.to - this.from) * (t / this.life); }, when(x) { return ((this.from - x) / (this.from - this.to)) * this.life; } };
+
   // What each event looks like.
   const SHOW = {
-    hop: (e, x, y) => burst(x, y + FEET, 4, () => ({ ...spray(90, 20), colour: 'rgba(255,255,255,.8)', r: 7, life: 0.35, g: 0 })),
-    fish(e, x, y) {
-      burst(x, y - 20, 9, () => ({ ...spray(260, 120), shape: 'star', colour: '#ffd43d', r: 9, life: 0.6 }));
-      word(pick(['yum!', 'nom!', 'crunch!', 'fishy!', 'mine!']), x, y - 130, { size: 32, colour: '#ffe36e', life: 0.7 });
-      if (e.full) word('MEGA MEOW READY!', BASKET * 100, y - 210, { size: 50, colour: '#ffd43d', life: 1.6 });
+    hop(e, x, y) {
+      const [n, colours, look] = DUST[e.p.cat] || [4, ['rgba(255,255,255,.8)'], {}];
+      burst(x, y + FEET, n, () => ({ ...spray(110, 30), colour: pick(colours), r: 7, life: 0.4, g: 0, ...look }));
+      if (e.p.fx.giant || e.p.cat === 'meatball') cam.shake = Math.max(cam.shake, e.p.fx.giant ? 0.22 : 0.08);
+      if (e.p.cat === 'toots' && Math.random() < 0.3) puff(x, y + 10, 3, 16);
     },
+    fish(e, x, y) {
+      const fx = e.from.x * 100, fy = -e.from.row * 100;
+      if (Math.hypot(fx - x, fy - y) > 60) snacks.push({ x: fx, y: fy, t: 0, p: e.p });
+      burst(fx, fy - 20, 9, () => ({ ...spray(260, 120), shape: 'star', colour: '#ffd43d', r: 9, life: 0.6 }));
+      word(e.worth > 1 ? 'x2!' : pick(['yum!', 'nom!', 'crunch!', 'fishy!', 'mine!']), x, y - 130, { size: 32, colour: '#ffe36e', life: 0.7 });
+    },
+    ready: (e, x, y) => word(`${who(e).power.toUpperCase()} READY!`, x, y - 200, { size: 46, colour: '#ffd43d', life: 1.7 }),
+    super(e, x, y, world) {
+      cutin = { p: e.p, t: 0 };
+      const before = [words.length, bits.length];
+      SUPER[e.name](e, x, y, world);
+      for (const w of words.slice(before[0])) w.t = -BANNER;          // let the banner go by first
+      for (const b of bits.slice(before[1])) b.t = -BANNER;
+    },
+    burp(e, x, y) { word('BUUURRRP! +1 LIFE', x, y - 160, { size: 46, colour: '#ff8fa6', life: 1.4 }); burst(x, y - 50, 9, () => ({ ...spray(220, 160), shape: 'heart', colour: '#ff5a7a', r: 11 })); },
+    boing(e, x, y) { wobbles[e.p.seat] = clock; word('BOING!', x, y - 150, { size: 64, colour: '#ffb6d2', life: 1.1 }); burst(x, y - 40, 14, () => ({ ...spray(320, 80), colour: '#fff', r: 13, life: 0.6, g: 0 })); },
+    flat(e, x, y) { wobbles[e.p.seat] = clock; word(pick(['already flat!', 'I am bread', 'nice try']), x, y - 150, { size: 46, colour: '#ffe3ad', life: 1.2 }); },
+    unwrap(e, x, y) { word('pop!', x, y - 150, { size: 44, colour: '#d8f3ff' }); burst(x, y - 60, 18, () => ({ ...spray(340, 0), colour: '#d8f3ff', r: 8, life: 0.45, g: 0 })); },
+    hover: (e, x, y) => word(pick(['nope nope nope', 'not today!', 'flap flap flap']), x, y - 170, { size: 36, life: 0.9 }),
+    swim: (e, x, y, world) => { burst(x, y + 10, 16, () => ({ ...spray(260, 240), colour: Stages.of(world).wet, r: 9, life: 0.6 })); word(pick(['ahhh', 'cannonball!', 'lovely!', 'just right']), x, y - 130, { size: 38, colour: '#d8f3ff' }); },
+    shove(e, x, y, world) {
+      flying.push({ sprite: block(world, e.look), x: e.x * 100, y: -e.row * 100 + FEET, t: 0, vx: (e.x * 100 - x || 60) * 7, up: 640, spin: 9 });
+      word(pick(['oh dear.', 'oopsie.', 'how clumsy', 'it was in my way']), e.x * 100, -e.row * 100 - 130, { size: 36, colour: '#dfe4ff' });
+    },
+    swept(e, x, y, world) {
+      const at = e.x * 100;
+      flying.push({ sprite: e.look === undefined ? Stages.of(world).car : block(world, e.look), x: at, y: -e.row * 100 + FEET, t: 0, wait: BANNER + PAW.when(at), vx: -1700, up: 420 + Math.random() * 300, spin: -11 });
+    },
+    cooked(e) { burst(e.x * 100, -e.row * 100 - 40, 12, () => ({ ...spray(240, 60), colour: pick(['#fff', '#ffe3ad']), r: 16, life: 0.55, g: -100 })); },
+    unpoof(e, x, y) { smoke(x, y - 40); word('...', x, y - 140, { size: 48, life: 0.8 }); },
     catnip(e, x, y) { word('ZOOMIES!!!', x, y - 150, { size: 64, colour: '#8cf06a', life: 1.4 }); confetti(x, y - 40, 24); },
     box(e, x, y) { word('IF I FITS, I SITS', x, y - 150, { size: 38, colour: '#f3d9ad', life: 1.4 }); },
     boxpop(e, x, y) {
@@ -126,12 +197,11 @@ const View = (() => {
     mat: (e, x, y) => burst(x, y + 20, 5, () => ({ ...spray(110, 40), colour: '#ffb0ae', r: 8, life: 0.4, g: 100 })),
     leap: (e, x, y) => word(pick(['wheee!', 'yahoo!', 'coming through!', 'scuse me!']), x + 40, y - 230, { size: 34, life: 0.8 }),
     smash(e, x, y, world) {
-      flying.push({ x: e.x * 100, y: -e.row * 100, t: 0, vx: (Math.random() - 0.5) * 900, spin: (Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 6) });
+      flying.push({ sprite: Stages.of(world).car, x: e.x * 100, y: -e.row * 100, t: 0, vx: (Math.random() - 0.5) * 900, spin: (Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 6) });
       burst(e.x * 100, -e.row * 100 - 40, 10, () => ({ ...spray(420, 150), shape: 'star', colour: '#ffd43d', r: 12, life: 0.6 }));
       if (Math.random() < 0.5) word(pick(['AAAAH!', `MY ${Stages.of(world).ride}!`, 'BYE!', 'SORRYYY!']), e.x * 100, -e.row * 100 - 120, { size: 36, life: 0.8 });
     },
-    meow: (e, x, y) => word(pick(['mew', 'mrrp?', 'meow', 'prrt!', 'mow', 'MEOW.', 'mrow?', 'blep']), x + 50, y - 140, { size: 36, life: 0.8 }),
-    megameow(e, x, y) { word('MEEEOOOWWW!!!', BASKET * 100, y - 190, { size: 92, colour: '#ffd43d', life: 1.7 }); cam.shake = 0.9; },
+    meow: (e, x, y) => word(pick(who(e).says), x + 40, y - 145, { size: 36, life: 0.9 }),
     clear(e, x, y, world) { confetti(BASKET * 100 - 160, y - 80, 45); confetti(BASKET * 100 + 160, y - 80, 45); },
     bubble: (e, x, y) => word('wait for meee!', x, y - 150, { size: 38, colour: '#c9ecff', life: 1.2 }),
     pop: (e, x, y) => burst(x, y - 50, 14, () => ({ ...spray(300, 0), colour: '#d8f3ff', r: 7, life: 0.4, g: 0 })),
@@ -145,7 +215,7 @@ const View = (() => {
     show(e, x, y, world);
   }
 
-  function enterRoom() { bits = []; words = []; flying = []; trails = [[], []]; cam.set = false; }
+  function enterRoom() { bits = []; words = []; flying = []; props = []; snacks = []; cutin = null; trails = [[], []]; cam.set = false; }
 
   // ------------------------------------------------------------------ drawing the world
 
@@ -180,17 +250,33 @@ const View = (() => {
     const x = car.x * 100, y = -r * 100 + 34;
     const high = Rules.carLift(row, car.x);
     const rise = Rules.carLift(row, car.x + row.dir * 0.15) - high;
+    const partying = world.dance > 0;
     shadow(x, y, 74, 1 - high * 0.25);
-    if (high < 0.1) {
+    if (high < 0.1 && row.pace > 0.6) {
       for (let k = 0; k < 3; k++) {
-        const long = 34 + 22 * Math.sin(clock * 13 + k * 2 + i);
+        const long = 34 + 22 * Math.sin(beat * 13 + k * 2 + i);
         const bx = x - row.dir * (102 + k * 6), by = y - 74 + k * 24;
         line(ctx, `M${bx},${by} h${-row.dir * long}`, 'rgba(255,255,255,.85)', 7);
       }
     }
-    Art.draw(ctx, Stages.of(world).car, x, y - high * 100 - Math.abs(Math.sin(clock * 11 + i * 2)) * 4, {
-      flip: row.dir < 0, turn: -row.dir * rise * 1.1 + Math.sin(clock * 11 + i) * 0.02,
+    const step = clock * 7 + i + r;
+    const bounce = partying ? Math.abs(Math.sin(step)) * 30 : Math.abs(Math.sin(beat * 11 + i * 2)) * 4;
+    const sway = partying ? Math.sin(step) * 0.26 : Math.sin(beat * 11 + i) * 0.02 + (row.stink > 0 ? Math.sin(clock * 3 + i) * 0.12 : 0);
+    Art.draw(ctx, Stages.of(world).car, x, y - high * 100 - bounce, {
+      flip: partying ? Math.floor(step / Math.PI) % 2 === 0 : row.dir < 0, turn: -row.dir * rise * 1.1 + sway,
     });
+    if (row.stink > 0 && Math.random() < 0.05) puff(x, y - 90, 1, 16);
+    if (partying && Math.random() < 0.02) note(x, y - 150);
+  }
+
+  const note = (x, y) => word(pick(['♪', '♫', '♪']), x + (Math.random() - 0.5) * 60, y, { size: 44, colour: pick(PARTY), life: 1 });
+
+  function drawPlank(c, r) {
+    const x = c * 100, y = -r * 100;
+    box(ctx, x - 38, y - 53, 76, 106, 0, '#d9a066');
+    line(ctx, `M${x - 38},${y - 53} v106 M${x + 38},${y - 53} v106`, INK, 7);
+    line(ctx, `M${x - 14},${y - 48} v96 M${x + 12},${y - 48} v96`, '#b87f45', 4);
+    for (const [dx, dy] of [[-25, -38], [25, -38], [-25, 38], [25, 38]]) oval(ctx, x + dx, y + dy, 4, 4, '#7a4d26');
   }
 
   function drawRaft(world, row, r, raft, busy) {
@@ -235,7 +321,7 @@ const View = (() => {
   function drawPlayer(world, p, still = false) {
     const s = p.state;
     if (s.kind === 'out') return;
-    const id = picks[p.seat];
+    const id = p.cat, self = Cats.byId(id);
     const at = Rules.pose(p);
     // two cats on one tile budge over so you can see them both
     const snug = world.players.some((q) => q !== p && q.state.kind !== 'out' && Math.hypot(Rules.pose(q).x - at.x, Rules.pose(q).y - at.y) < 0.3);
@@ -243,6 +329,7 @@ const View = (() => {
     const ground = -at.y * 100 + FEET;
     const row = world.room.rows[p.row];
     const theme = Stages.of(world);
+    const { fx } = p;
 
     if (s.kind === 'nap') {
       const bed = ground - 74;                             // the cushion in the basket
@@ -258,56 +345,99 @@ const View = (() => {
       }
       return;
     }
-    if (!still && p.idle > 9 && s.kind === 'sit' && !p.ride && p.meow <= 0 && world.phase.kind === 'play') {
+    if (s.kind === 'oops') return drawOops(world, p, s, x, ground, id, theme);
+    if (s.kind === 'poof') {                               // shrinks into its own smoke
+      if (s.t < 0.3) Cats.draw(ctx, id, x, ground, { look: 'down', mood: 'blink', sx: 1 - s.t * 3, sy: 1 + s.t, t: clock });
+      return;
+    }
+
+    const resting = s.kind === 'sit' && !still && world.phase.kind === 'play';
+    const planked = row.planks && row.planks.some((c) => Math.abs(c - p.x) < 0.5);
+    const wet = s.kind === 'sit' && row.kind === 'river' && !p.ride && !planked;
+    const grooving = resting && !wet && (world.dance > 0 || (p.perk.groove && p.idle > 0.8));
+    if (resting && p.idle > 9 && !p.ride && !wet && !grooving && p.meow <= 0) {
       shadow(x, ground + 2, 70);
       Cats.nap(ctx, id, x, ground + 4, { t: clock });
       snore(x - 20, ground - 96);
       return;
     }
-    if (s.kind === 'oops') return drawOops(world, p, s, x, ground, id, theme);
+    if (wet && p.perk.swim && !Rules.has(p, 'dry')) return drawSwim(p, id, x, ground, theme);
 
     const trail = trails[p.seat];
-    if (p.zoom > 0) drawRainbow(trail);
+    if (fx.zoom || fx.gallop) drawRainbow(trail);
 
     let mood = 'happy', shake = 0;
     if (Math.sin(clock * 0.9 + p.seat * 2) > 0.985) mood = 'blink';
     if (p.soggy > 0) mood = 'grump';
     if (p.soggy > 0 && theme.after === 'shiver') shake = Math.sin(clock * 55) * 3;
-    if (p.zoom > 0) mood = 'zoom';
+    if (fx.zoom) mood = 'zoom';
+    if (fx.gallop || fx.fly || fx.giant || grooving) mood = 'joy';
+    if (p.hover > 0 && wet) { mood = 'shock'; shake = Math.sin(clock * 60) * 3; }
     if (p.meow > 0) mood = 'meow';
 
+    const [high, squash, lean] = self.hop;
     let look = p.face, sx = 1, sy = 1, turn = 0, tilt = 0, bob = Math.sin(clock * 3.2 + p.seat) * 2.5;
-    let lift = at.lift * 100, stride = 0;
+    let lift = at.lift * 100, stride = 0, size = 1;
     if (s.kind === 'hop') {
       const stretch = Math.sin(Math.PI * at.k);
-      if (s.high > 1) {
+      if (s.rocket) {
+        mood = 'joy'; look = 'up'; turn = Math.sin(clock * 40) * 0.09; sy = 1.12; sx = 0.92;
+        puff(x, ground - lift + 6, 3, 24);
+      } else if (s.high > 1) {
         mood = 'shock'; look = 'down'; turn = at.k * Math.PI * 4;
       } else {
-        sy = 0.9 + stretch * 0.22; sx = 1.08 - stretch * 0.16;
+        lift *= high;
+        sy = 1 + (stretch * 0.22 - 0.1) * squash; sx = 1 - (stretch * 0.16 - 0.08) * squash;
         stride = stretch * (p.hops % 2 ? 1 : -1);        // left foot, right foot
-        if (look === 'up' || look === 'down') turn = stride * 0.09;
+        turn = stride * 0.09 * lean * (look === 'up' || look === 'down' ? 1 : 0.5);
       }
-      tilt = 0; bob = -stretch * 8;
+      bob = -stretch * 8;
     } else if (s.kind === 'bubble') {
       look = 'down'; mood = 'joy'; turn = Math.sin(clock * 5) * 0.2;
     } else {
       if (world.phase.kind === 'clear') { look = 'down'; mood = 'joy'; lift += Math.abs(Math.sin(clock * 9)) * 22; }
-      else if (p.idle > (still ? 0 : 1.1)) {                        // left alone, a cat turns around and stares at you
+      else if (grooving) {
+        const step = clock * 7;
+        look = ['left', 'down', 'right', 'down'][Math.floor(step / Math.PI) % 4];
+        lift += Math.abs(Math.sin(step)) * 20; turn = Math.sin(step) * 0.16; stride = Math.sin(step);
+        if (Math.random() < 0.025) note(x, ground - 170);
+      } else if (p.idle > (still ? 0 : 1.1)) {            // left alone, a cat turns around and stares at you
         look = 'down';
         tilt = Math.sin(clock * 1.4) * 0.07;
       }
-      const thump = Math.max(0, 1 - p.idle * 9);
+      const thump = Math.max(0, 1 - p.idle * 9) * squash;
       sy *= 1 - thump * 0.13; sx *= 1 + thump * 0.13;
-      if (p.zoom > 0) { bob += Math.sin(clock * 40) * 3; tilt += Math.sin(clock * 31) * 0.05; }
+      if (fx.zoom) { bob += Math.sin(clock * 40) * 3; tilt += Math.sin(clock * 31) * 0.05; }
     }
     if (p.meow > 0) tilt -= 0.12;
     if (p.ride) lift += theme.seat - Math.sin(clock * 2.6 + p.ride.slot * 1.3 + p.row) * 3;
+    if (fx.fly) {
+      lift += 78 * Math.min(1, (Powers.EFFECTS.fly.lasts - fx.fly) * 4, fx.fly * 4) + Math.sin(clock * 6) * 8;
+      turn += Math.sin(clock * 4) * 0.08;
+      if (Math.random() < 0.25) burst(x + (Math.random() - 0.5) * 60, ground - lift + 10, 1, () => ({ vx: 0, vy: 200, colour: 'rgba(255,255,255,.7)', r: 8, life: 0.35, g: 0 }));
+    }
+    if (p.hover > 0 && wet) lift += 26 + Math.sin(clock * 30) * 5;
+    if (fx.giant) {                                       // puffs up, and wobbles when it's about to run out
+      size = 1 + 1.35 * Math.min(1, (Powers.EFFECTS.giant.lasts - fx.giant) * 5, fx.giant * 5);
+      if (fx.giant < 1.4) size += Math.sin(clock * 26) * 0.12;
+      sx *= 1.12;
+    }
+    const since = clock - wobbles[p.seat];                // squashed, and springing back
+    if (since < 0.9 && clock > 1) { const w = Math.exp(-since * 5) * Math.cos(since * 22); sx *= 1 + w * 0.5; sy *= 1 - w * 0.55; }
 
-    if (!p.ride) shadow(x, ground + 2, 36, Math.max(0.45, 1 - at.lift * 0.2));
-    const ghost = p.guard > 0 && p.zoom <= 0 && Math.floor(clock * 14) % 2 ? 0.45 : 1;
+    if (!p.ride) shadow(x, ground + 2, 36 * size, Math.max(0.45, 1 - lift * 0.002));
+    if (id === 'midnight' && s.kind === 'hop' && s.high < 1) {      // too fast for your eyes
+      for (const [back, alpha] of [[0.55, 0.16], [0.28, 0.3]]) {
+        const k = Math.max(0, at.k - back);
+        Cats.draw(ctx, id, (s.from.x + (s.to.x - s.from.x) * k) * 100, -(s.from.row + (s.to.row - s.from.row) * k) * 100 + FEET - lift * 0.6, { look, sx, sy, alpha, t: clock });
+      }
+    }
+    const safe = Rules.has(p, 'smash') || Rules.has(p, 'over');
+    const ghost = p.guard > 0 && !safe && Math.floor(clock * 14) % 2 ? 0.45 : 1;
     Cats.draw(ctx, id, x + shake, ground - lift, {
-      look, mood, stride, sx, sy, turn, tilt, bob, boxed: p.box, t: clock, alpha: ghost,
+      look, mood, stride, sx, sy, turn, tilt, bob, size, boxed: p.box, t: fx.fly || p.hover > 0 ? clock * 3 : clock, alpha: ghost,
     });
+    if (fx.gallop && Math.random() < 0.6) burst(x, ground - 60, 1, () => ({ ...spray(200, 60), shape: 'star', colour: pick(PARTY), r: 9, life: 0.7 }));
 
     if (p.soggy > 0 && Math.random() < 0.3) {
       const hot = theme.after === 'smoke';
@@ -315,12 +445,27 @@ const View = (() => {
         ? { vx: 0, vy: -90, colour: 'rgba(70,50,60,.55)', r: 13, life: 0.7, g: -60 }
         : { vx: 0, vy: 40, colour: theme.wet, r: 7, life: 0.45, g: 700 }));
     }
-    if (s.kind === 'bubble') {
-      oval(ctx, x, ground - lift - 72, 96, 96, 'rgba(200,240,255,.3)', 0);
-      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 6; ctx.stroke();
-      line(ctx, `M${x - 62},${ground - lift - 110} q12,-30 40,-38`, '#fff', 9);
-    }
-    if (!still && world.players.length > 1) badge(p.seat, x, ground - lift - 178);
+    if (s.kind === 'bubble' || p.wrap > 0) bubble(x, ground - lift - 72, s.kind === 'bubble' ? 96 : 92 + Math.sin(clock * 5) * 3);
+    for (let i = 0; i < p.wrap; i++) bubble(x + Math.cos(clock * 2 + i * 2.1) * 98, ground - lift - 72 + Math.sin(clock * 2 + i * 2.1) * 84, 15);
+    if (!still && world.players.length > 1) badge(p.seat, x, ground - lift - 178 * size);
+  }
+
+  function bubble(x, y, r) {
+    oval(ctx, x, y, r, r, 'rgba(200,240,255,.26)', 0);
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = Math.max(3, r * 0.06); ctx.stroke();
+    line(ctx, `M${x - r * 0.64},${y - r * 0.38} q${r * 0.12},${-r * 0.3} ${r * 0.42},${-r * 0.4}`, '#fff', Math.max(3, r * 0.09));
+  }
+
+  /** Bubbles, having a lovely time in whatever this is. */
+  function drawSwim(p, id, x, ground, theme) {
+    const dip = Math.sin(clock * 3) * 4;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x - 200, ground - 400, 400, 404); ctx.clip();
+    Cats.draw(ctx, id, x, ground + 62 + dip, { look: p.idle > 0.6 ? 'down' : p.face, mood: 'joy', turn: Math.sin(clock * 2) * 0.06, t: clock });
+    ctx.restore();
+    oval(ctx, x, ground + 4, 66, 12, theme.wet); oval(ctx, x, ground + 2, 50, 7, 'rgba(255,255,255,.7)');
+    if (Math.random() < 0.12) burst(x + (Math.random() - 0.5) * 90, ground, 1, () => ({ vx: 0, vy: -70, colour: 'rgba(255,255,255,.85)', r: 9, life: 0.9, g: -40 }));
+    if (p.wrap > 0) bubble(x, ground - 60, 92);
   }
 
   function badge(seat, x, y) {
@@ -405,6 +550,7 @@ const View = (() => {
 
   function render(world, dt, { title = false } = {}) {
     clock += dt;
+    beat += dt * (world.slow > 0 ? 0.3 : 1);
     const { rows } = world.room;
     const last = rows.length - 1;
     const tall = H / tile;
@@ -431,10 +577,11 @@ const View = (() => {
     for (let r = r1; r >= Math.max(0, r0); r--) {
       const row = rows[r];
       if (row.kind === 'floor' || row.kind === 'goal') continue;
-      const drift = row.kind === 'dash' ? 0 : ((clock * row.dir * row.speed * (row.kind === 'river' ? 100 : 22)) % WIDE);
+      const drift = row.kind === 'dash' ? 0 : (((row.travel || 0) * (row.kind === 'river' ? 100 : 22)) % WIDE);
       layStrip(strip(theme, row.kind), -r * 100, row.kind === 'dash' && row.dir < 0 ? -50 : drift - 50, from, to, true);
-      if (row.mats) for (const m of row.mats) Art.draw(ctx, 'mat', m * 100, -r * 100 + 8);
+      if (row.mats) for (const m of row.mats) if (!(row.planks && row.planks.includes(m))) Art.draw(ctx, 'mat', m * 100, -r * 100 + 8);
     }
+    for (let r = r1; r >= Math.max(0, r0); r--) if (rows[r].planks && rows[r].kind !== 'river') for (const c of rows[r].planks) drawPlank(c, r);
     ctx.globalAlpha = 0.2;
     ctx.fillStyle = Stages.LIST[theme].shade;
     const top = -last * 100 - 50, bottom = -r0 * 100 + 60;
@@ -448,7 +595,7 @@ const View = (() => {
       if (p.ride) { if (!busy.has(p.ride.raft)) busy.set(p.ride.raft, new Set()); busy.get(p.ride.raft).add(p.ride.slot); }
       const at = Rules.pose(p);
       const trail = trails[p.seat];
-      if (p.zoom > 0) { trail.push([at.x * 100, -at.y * 100 + FEET - at.lift * 100]); if (trail.length > 26) trail.shift(); } else trail.length = 0;
+      if (p.fx.zoom || p.fx.gallop) { trail.push([at.x * 100, -at.y * 100 + FEET - at.lift * 100]); if (trail.length > 26) trail.shift(); } else trail.length = 0;
     }
     const c0 = Math.floor(from / 100), c1 = Math.ceil(to / 100);
     const airborne = [];
@@ -471,6 +618,8 @@ const View = (() => {
         if (row.kind === 'goal') drawBasket(world, r);
         for (const [c, thing] of Object.entries(row.things)) drawThing(thing, c * 100, y, +c);
         if (row.rafts) for (const raft of row.rafts) drawRaft(world, row, r, raft, busy);
+        if (row.planks && row.kind === 'river') for (const c of row.planks) drawPlank(c, r);
+        for (const it of props) if (it.kind === 'log' && Math.round(-(it.y - FEET) / 100) === r) Art.draw(ctx, 'log', it.x, it.y, { alpha: Math.min(1, (it.life - it.t) * 3) });
         if (row.cars) row.cars.forEach((car, i) => { if (car.away === null && Rules.carLift(row, car.x) < 0.3) drawCar(world, row, r, car, i); });
       }
       for (const p of world.players) {
@@ -485,7 +634,10 @@ const View = (() => {
 
     drawEffects(world, dt);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (world.dance > 0) drawDisco(world);
+    if (world.slow > 0) drawSlow(world);
     drawGlass();
+    if (cutin) drawCutin(dt);
     if (iris < 1) drawIris();
   }
 
@@ -508,7 +660,6 @@ const View = (() => {
   }
 
   function drawEffects(world, dt) {
-    const car = Stages.of(world).car;
     for (const w of world.waves) {
       for (let i = 0; i < 4; i++) {
         const r = (w.r - i * 0.55) * 100;
@@ -520,11 +671,26 @@ const View = (() => {
     }
     for (const f of flying) {
       f.t += dt;
-      Art.draw(ctx, car, f.x + f.vx * f.t, f.y - 1150 * f.t + 620 * f.t * f.t, { turn: f.spin * f.t, sx: 1 + f.t * 0.3, sy: 1 + f.t * 0.3 });
+      const k = Math.max(0, f.t - (f.wait || 0));
+      const grow = f.up ? 1 : 1 + k * 0.3;
+      Art.draw(ctx, f.sprite, f.x + f.vx * k, f.y - (f.up || 1150) * k + 620 * k * k * (f.up ? 1.6 : 1), { turn: f.spin * k, sx: grow, sy: grow });
     }
-    flying = flying.filter((f) => f.t < 2.4);
+    flying = flying.filter((f) => f.t < 2.6);
+    for (const n of snacks) {
+      n.t += dt * 5;
+      const [px, py] = place(n.p), k = Math.min(1, n.t);
+      Art.draw(ctx, 'fish', n.x + (px - n.x) * k, n.y + (py - 60 - n.y) * k - Math.sin(k * Math.PI) * 50, { turn: k * 5, sx: 1 - k * 0.5, sy: 1 - k * 0.5 });
+    }
+    snacks = snacks.filter((n) => n.t < 1);
+    for (const it of props) {
+      it.t += dt;
+      if (it.kind === 'paw' && it.t > 0) bigPaw(PAW.at(it.t), it.y);
+    }
+    props = props.filter((it) => it.t < it.life);
     for (const b of bits) {
-      b.t += dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.turn += b.spin * dt;
+      b.t += dt;
+      if (b.t < 0) continue;
+      b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.turn += b.spin * dt;
       const fade = 1 - b.t / b.life;
       if (fade <= 0) continue;
       const r = b.r * (0.4 + fade * 0.6);
@@ -538,6 +704,7 @@ const View = (() => {
     bits = bits.filter((b) => b.t < b.life);
     for (const w of words) {
       w.t += dt;
+      if (w.t < 0) continue;
       const inn = Math.min(1, w.t / 0.13);
       const size = w.size * (0.5 + 0.5 * inn + 0.22 * Math.sin(inn * Math.PI));
       ctx.save();
@@ -551,6 +718,74 @@ const View = (() => {
       ctx.restore();
     }
     words = words.filter((w) => w.t < w.life);
+  }
+
+  /** A very large, very polite paw. Its fingers are at x and the arm trails off to the right. */
+  function bigPaw(x, y) {
+    const { fur } = Cats.byId('fluffington');
+    const arm = `M${x + 1500},${y} H${x + 90}`;
+    line(ctx, arm, INK, 330); line(ctx, arm, fur[1], 304);
+    for (let k = 0; k < 4; k++) line(ctx, `M${x + 640 + k * 130},${y - 140} q36,140 0,280`, fur[0], 34);
+    box(ctx, x + 380, y - 178, 120, 356, 26, '#fff', 13); oval(ctx, x + 440, y, 22, 22, '#ffd43d', 9);
+    path(ctx, `M${x + 370},${y - 165} H${x + 130} C${x - 60},${y - 190} ${x - 60},${y + 190} ${x + 130},${y + 165} H${x + 370}Z`, '#fffaf4', 13);
+    line(ctx, `M${x + 6},${y - 58} h104 M${x + 6},${y + 58} h104`, INK, 12);
+    for (let k = 0; k < 5; k++) line(ctx, `M${x + 520 + k * 60},${y - 230 + k * 115} h${240 + (k % 2) * 160}`, 'rgba(255,255,255,.8)', 12);
+  }
+
+  function drawDisco(world) {
+    const inn = Math.min(1, (7 - world.dance) * 3, world.dance * 3);
+    ctx.fillStyle = `rgba(40,10,70,${0.2 * inn})`; ctx.fillRect(0, 0, W, H);
+    const colours = ['255,90,170', '110,230,255', '255,225,80', '130,255,150', '190,140,255'];
+    colours.forEach((c, i) => {
+      const a = Math.PI / 2 + Math.sin(clock * 1.7 + i * 1.3) * 0.9, long = Math.hypot(W, H), wide = 0.09;
+      ctx.beginPath(); ctx.moveTo(W / 2, -20);
+      ctx.lineTo(W / 2 + Math.cos(a - wide) * long, Math.sin(a - wide) * long); ctx.lineTo(W / 2 + Math.cos(a + wide) * long, Math.sin(a + wide) * long);
+      ctx.fillStyle = `rgba(${c},${0.3 * inn})`; ctx.fill();
+    });
+    for (let i = 0; i < 18; i++) {                         // spots of light sliding over the floor
+      const x = ((i * 137 + clock * 90) % (W + 80)) - 40, y = (i * 211 + Math.sin(clock + i) * 40) % H;
+      ctx.beginPath(); ctx.ellipse(x, y, 13, 9, 0, 0, 7); ctx.fillStyle = `rgba(${colours[i % 5]},${0.4 * inn})`; ctx.fill();
+    }
+    ctx.save(); ctx.translate(W / 2, -110 + 200 * inn); ctx.scale(tile / 105, tile / 105);
+    Art.draw(ctx, 'discoball', 0, 0, { sx: 0.94 + Math.sin(clock * 6) * 0.06 });
+    ctx.restore();
+  }
+
+  function drawSlow(world) {
+    const inn = Math.min(1, (7 - world.slow) * 3, world.slow * 2), r = Math.min(W, H) * 0.34;
+    ctx.fillStyle = `rgba(255,196,110,${0.24 * inn})`; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.globalAlpha = 0.3 * inn; ctx.translate(W / 2, H * 0.46);
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#7a4a1c'; ctx.fillStyle = 'rgba(255,243,220,.5)';
+    ctx.lineWidth = r * 0.07; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82); ctx.lineTo(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9); ctx.stroke(); }
+    for (const [a, long] of [[clock * 0.5, 0.7], [clock * 0.09 + 2, 0.46]]) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * long, Math.sin(a) * r * long); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  /** The super move moment: a slanted banner with a very determined face. */
+  function drawCutin(dt) {
+    cutin.t += dt;
+    const { p, t } = cutin;
+    const cat = Cats.byId(p.cat), left = p.seat === 0;
+    const inn = Math.min(1, t / 0.13), out = Math.max(0, (t - 0.62) / 0.16);
+    if (out >= 1) { cutin = null; return; }
+    const tall = Math.min(H * 0.3, W * 0.34), slide = (1 - inn) * -W * 1.3 + out * out * W * 1.4;
+    ctx.save();
+    ctx.translate(W / 2, H * 0.42); ctx.rotate(-0.09); ctx.scale(left ? 1 : -1, 1); ctx.translate(slide, 0);
+    const base = cat.fur[1] === 'rainbow' ? '#8a5bff' : cat.scarf[1];
+    ctx.fillStyle = INK; ctx.fillRect(-W, -tall / 2 - 9, W * 2, tall + 18);
+    ctx.fillStyle = base; ctx.fillRect(-W, -tall / 2, W * 2, tall);
+    for (let i = 0; i < 16; i++) { ctx.fillStyle = i % 3 ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.4)'; const y = -tall / 2 + ((i * 61) % 97) / 97 * tall; ctx.fillRect(((i * 397 - t * 3600) % (W * 2) + W * 2) % (W * 2) - W, y, W * 0.3, 3 + (i % 3) * 2); }
+    ctx.save(); ctx.beginPath(); ctx.rect(-W, -tall * 1.2, W * 2, tall * 1.7); ctx.clip();
+    Cats.draw(ctx, p.cat, -W * 0.27, tall * 1.02, { look: 'right', mood: 'meow', size: tall / 88, tilt: -0.06, t: clock });
+    ctx.restore();
+    ctx.scale(left ? 1 : -1, 1);
+    const text = `${cat.power.toUpperCase()}!`;
+    let size = tall * 0.42;
+    ctx.font = `${size}px "Titan One", sans-serif`;
+    size *= Math.min(1, (W * 0.5) / ctx.measureText(text).width);
+    label(text, (left ? 1 : -1) * W * 0.16, 0, size * (1 + Math.max(0, 0.25 - t) * 1.4), '#fff');
+    ctx.restore();
   }
 
   /** The room-change wipe: a paw print closing over the screen. */
@@ -569,8 +804,7 @@ const View = (() => {
   }
 
   return {
-    init, render, on, enterRoom,
-    setCats(list) { picks = list; },
+    init, render, on, enterRoom, BANNER,
     setIris(v) { iris = v; },
     party() { confetti(BASKET * 100, -cam.y * 100 - (H / u) * 0.7, 60); },
   };
